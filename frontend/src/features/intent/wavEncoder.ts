@@ -1,5 +1,5 @@
 /**
- * WAV encoding for Meta Muse Voice Transcribe, which accepts only mono 16-bit PCM WAV at 16 kHz or 24 kHz.
+ * WAV encoding for Groq voice transcribe, which accepts only mono 16-bit PCM WAV at 16 kHz or 24 kHz.
  *
  * Pure encoding (no model, no network). `recordingToWav` decodes whatever the browser's MediaRecorder produced and
  * resamples it to 16 kHz mono through the Web Audio API.

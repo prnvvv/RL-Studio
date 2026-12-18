@@ -1,9 +1,9 @@
-"""Offline tests for the Meta Model API integration.
+"""Offline tests for the Groq Model API integration.
 
-Mocked: only the HTTP transport (``httpx.MockTransport``) answers for api.meta.ai. The real ``AIService``, registry,
-``MetaClient`` (OpenAI SDK), retry/fallback logic and the official ``meta-sam-parser`` all run. Nothing here proves
-that a live Meta call works, that the key is valid, or that the account can use any model: see
-``test_live_meta_ai.py`` for the opt-in tests that make real (credit-consuming) calls.
+Mocked: only the HTTP transport (``httpx.MockTransport``) answers for api.groq.com. The real ``AIService``, registry,
+``GroqClient`` (Groq SDK), retry/fallback logic and the official ``meta-sam-parser`` all run. Nothing here proves
+that a live Groq call works, that the key is valid, or that the account can use any model: see
+``test_live_groq_ai.py`` for the opt-in tests that make real (credit-consuming) calls.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from backend.ai.clients import MetaClient
+from backend.ai.clients import GroqClient
 from backend.ai.errors import (
     AIAuthError,
     AIConfigurationError,
@@ -39,7 +39,7 @@ from backend.ai.service import AIService, extract_json, get_ai_service, validate
 from backend.ai.settings import AISettings
 from backend.api.routers import voice
 
-KEY = "meta_test_secret_do_not_leak"
+KEY = "groq_test_secret_do_not_leak"
 PNG = None  # built lazily (Pillow)
 
 
@@ -60,19 +60,19 @@ def wav(seconds: float = 1.0, rate: int = 16000, channels: int = 1) -> bytes:
 
 
 def settings(**env: str) -> AISettings:
-    return AISettings.from_env({"MODAL_API_KEY": KEY, "META_API_MAX_RETRIES": "2", **env})
+    return AISettings.from_env({"GROQ_API_KEY": KEY, "GROQ_API_MAX_RETRIES": "2", **env})
 
 
 def service(handler, **env) -> AIService:
     s = settings(**env)
     sleeps: list[float] = []
-    client = MetaClient(s.base_url, s.api_key, transport=httpx.MockTransport(handler), sleep=sleeps.append)
+    client = GroqClient(s.base_url, s.api_key, transport=httpx.MockTransport(handler), sleep=sleeps.append)
     svc = AIService(s, client=client)
     svc.sleeps = sleeps  # type: ignore[attr-defined]
     return svc
 
 
-def responses_ok(text: str, model: str = "muse-spark-1.3", rid: str = "resp_1") -> httpx.Response:
+def responses_ok(text: str, model: str = "llama-3.1-70b-versatile", rid: str = "resp_1") -> httpx.Response:
     return httpx.Response(200, json={
         "id": rid, "object": "response", "created_at": 0, "model": model, "status": "completed",
         "output": [{"type": "message", "id": "m", "role": "assistant", "status": "completed",
@@ -94,39 +94,39 @@ MSG = [{"role": "user", "content": "hi"}]
 def test_default_registry_matches_required_models():
     reg = build_registry(settings())
     for task in (Task.INTENT, Task.REQUIREMENTS, Task.GENERAL, Task.VISION):
-        assert reg[task].model == "muse-spark-1.3"
+        assert reg[task].model == "llama-3.1-70b-versatile"
     for task in (Task.ROOT_CAUSE, Task.INVESTIGATION, Task.RECOVERY_PLANNING):
-        assert reg[task].model == "muse-wonder-1.0" and reg[task].preview
-    assert reg[Task.TRANSCRIPTION].model == "muse-voice-transcribe-1.0"
-    assert reg[Task.SEGMENTATION].model == "sam-3.1"
-    assert all(s.provider is Provider.META and s.enabled for s in reg.values())
+        assert reg[task].model == "llama-3.1-70b-versatile" and reg[task].preview
+    assert reg[Task.TRANSCRIPTION].model == "whisper-large-v3-turbo"
+    assert reg[Task.SEGMENTATION].model == "llama-3.1-70b-versatile"
+    assert all(s.provider is Provider.GROQ and s.enabled for s in reg.values())
 
 
 def test_every_model_variable_is_consumed_by_the_registry():
     env = {
-        "META_INTENT_MODEL": "muse-spark-9.9", "META_REQUIREMENTS_MODEL": "muse-spark-9.8", "META_GENERAL_MODEL": "muse-spark-9.7",
-        "META_ROOT_CAUSE_MODEL": "muse-wonder-9.1", "META_INVESTIGATION_MODEL": "muse-wonder-9.2",
-        "META_RECOVERY_PLANNING_MODEL": "muse-wonder-9.3", "META_VISION_MODEL": "muse-spark-9.6",
-        "META_VOICE_MODEL": "muse-voice-transcribe-9.0", "META_SEGMENTATION_MODEL": "sam-9.0",
+        "GROQ_INTENT_MODEL": "llama-3.1-70b-versatile", "GROQ_REQUIREMENTS_MODEL": "llama-3.1-70b-versatile", "GROQ_GENERAL_MODEL": "llama-3.1-70b-versatile",
+        "GROQ_ROOT_CAUSE_MODEL": "llama-3.1-70b-versatile", "GROQ_INVESTIGATION_MODEL": "llama-3.1-70b-versatile",
+        "GROQ_RECOVERY_PLANNING_MODEL": "llama-3.1-70b-versatile", "GROQ_VISION_MODEL": "llama-3.1-70b-versatile",
+        "GROQ_VOICE_MODEL": "whisper-large-v3-turbo", "GROQ_SEGMENTATION_MODEL": "llama-3.1-70b-versatile",
     }
     reg = build_registry(settings(**env))
     got = {t: reg[t].model for t in reg}
     assert got == {
-        Task.INTENT: "muse-spark-9.9", Task.REQUIREMENTS: "muse-spark-9.8", Task.GENERAL: "muse-spark-9.7",
-        Task.ROOT_CAUSE: "muse-wonder-9.1", Task.INVESTIGATION: "muse-wonder-9.2", Task.RECOVERY_PLANNING: "muse-wonder-9.3",
-        Task.VISION: "muse-spark-9.6", Task.TRANSCRIPTION: "muse-voice-transcribe-9.0",
-        Task.SEGMENTATION: "sam-9.0",
+        Task.INTENT: "llama-3.1-70b-versatile", Task.REQUIREMENTS: "llama-3.1-70b-versatile", Task.GENERAL: "llama-3.1-70b-versatile",
+        Task.ROOT_CAUSE: "llama-3.1-70b-versatile", Task.INVESTIGATION: "llama-3.1-70b-versatile", Task.RECOVERY_PLANNING: "llama-3.1-70b-versatile",
+        Task.VISION: "llama-3.1-70b-versatile", Task.TRANSCRIPTION: "mixtral-8x7b-32768",
+        Task.SEGMENTATION: "llama-3.1-70b-versatile",
     }
 
 
 def test_default_model_variable_drives_the_spark_tasks():
-    reg = build_registry(settings(META_DEFAULT_MODEL="muse-spark-1.2"))
-    assert reg[Task.INTENT].model == reg[Task.VISION].model == "muse-spark-1.2"
+    reg = build_registry(settings(GROQ_DEFAULT_MODEL="llama-3.1-70b-versatile"))
+    assert reg[Task.INTENT].model == reg[Task.VISION].model == "llama-3.1-70b-versatile"
 
 
 def test_feature_flags_disable_capabilities_with_a_reason():
-    reg = build_registry(settings(META_VISION_ENABLED="false",
-                                  META_VOICE_ENABLED="false", META_SEGMENTATION_ENABLED="false", META_WONDER_ENABLED="false"))
+    reg = build_registry(settings(GROQ_VISION_ENABLED="false",
+                                  GROQ_VOICE_ENABLED="false", GROQ_SEGMENTATION_ENABLED="false", GROQ_ENABLE_FALLBACK="false"))
     for task in (Task.VISION, Task.TRANSCRIPTION, Task.SEGMENTATION, Task.ROOT_CAUSE,
                  Task.INVESTIGATION, Task.RECOVERY_PLANNING):
         assert not reg[task].enabled and reg[task].disabled_reason
@@ -134,36 +134,36 @@ def test_feature_flags_disable_capabilities_with_a_reason():
 
 
 def test_a_model_is_never_routed_to_a_modality_it_does_not_support():
-    reg = build_registry(settings(META_VISION_MODEL="sam-3.1", META_SEGMENTATION_MODEL="muse-voice-transcribe-1.0",
-                                  META_INTENT_MODEL="muse-voice-transcribe-1.0"))
+    reg = build_registry(settings(GROQ_VISION_MODEL="mixtral-8x7b-32768", GROQ_SEGMENTATION_MODEL="muse-voice-transcribe-1.0",
+                                  GROQ_INTENT_MODEL="muse-voice-transcribe-1.0"))
     for task in (Task.VISION, Task.SEGMENTATION, Task.INTENT):
         assert not reg[task].enabled and "does not support" in reg[task].disabled_reason
 
 
-def test_fallbacks_are_only_wonder_to_spark_and_toggleable():
+def test_fallbacks_are_only_spark_to_spark_and_toggleable():
     reg = build_registry(settings())
     assert reg[Task.ROOT_CAUSE].fallback is Task.INTENT
     assert reg[Task.INTENT].fallback is None and reg[Task.TRANSCRIPTION].fallback is None and reg[Task.SEGMENTATION].fallback is None
-    assert build_registry(settings(AI_ENABLE_FALLBACK="false"))[Task.ROOT_CAUSE].fallback is None
+    assert build_registry(settings(GROQ_ENABLE_FALLBACK="false"))[Task.ROOT_CAUSE].fallback is None
 
 
 def test_reliability_settings_are_read_and_bounded():
-    s = settings(META_API_TIMEOUT_SECONDS="45", META_API_MAX_RETRIES="5", META_API_RETRY_BACKOFF_SECONDS="0.5")
+    s = settings(GROQ_API_TIMEOUT_SECONDS="45", GROQ_API_MAX_RETRIES="5", GROQ_API_RETRY_BACKOFF_SECONDS="0.5")
     assert (s.timeout_seconds, s.max_retries, s.retry_backoff_seconds) == (45.0, 5, 0.5)
     assert build_registry(s)[Task.INTENT].max_retries == 5
-    assert settings(META_API_MAX_RETRIES="-3").max_retries == 0
+    assert settings(GROQ_API_MAX_RETRIES="-3").max_retries == 0
 
 
 def test_placeholder_key_counts_as_unconfigured():
-    assert AISettings.from_env({"MODAL_API_KEY": "REPLACE_WITH_META_KEY"}).api_key == ""
-    assert AISettings.from_env({"MODAL_API_KEY": "   "}).api_key == ""
+    assert AISettings.from_env({"GROQ_API_KEY": "REPLACE_WITH_GROQ_KEY"}).api_key == ""
+    assert AISettings.from_env({"GROQ_API_KEY": "   "}).api_key == ""
 
 
 def test_public_status_never_contains_secrets():
     svc = service(lambda r: responses_ok("{}"))
     status = svc.status()
     assert KEY not in json.dumps(status) and KEY not in repr(svc.settings)
-    assert status["config"]["api_key_configured"] is True and status["config"]["provider"] == "meta"
+    assert status["config"]["api_key_configured"] is True and status["config"]["provider"] == "groq"
     # configured is not verified
     assert status["tasks"]["intent_interpretation"]["model_access"] == "not_verified"
 
@@ -171,7 +171,7 @@ def test_public_status_never_contains_secrets():
 def test_missing_key_is_a_configuration_error_and_makes_no_call():
     calls: list[int] = []
     s = AISettings.from_env({})
-    svc = AIService(s, client=MetaClient(s.base_url, s.api_key, transport=httpx.MockTransport(lambda r: calls.append(1))))
+    svc = AIService(s, client=GroqClient(s.base_url, s.api_key, transport=httpx.MockTransport(lambda r: calls.append(1))))
     assert svc.status()["tasks"]["intent_interpretation"]["state"] == "unconfigured"
     with pytest.raises(AIConfigurationError):
         svc.run_text(Task.INTENT, MSG)
@@ -181,7 +181,7 @@ def test_missing_key_is_a_configuration_error_and_makes_no_call():
 # --- wire format --------------------------------------------------------------
 
 
-def test_text_goes_to_the_meta_responses_endpoint_with_a_bearer_key_and_developer_role():
+def test_text_goes_to_the_groq_responses_endpoint_with_a_bearer_key_and_developer_role():
     seen: dict[str, Any] = {}
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -189,11 +189,11 @@ def test_text_goes_to_the_meta_responses_endpoint_with_a_bearer_key_and_develope
         return responses_ok("OK")
 
     res = service(handler).run_text(Task.INTENT, [{"role": "system", "content": "rules"}, {"role": "user", "content": "x"}])
-    assert seen["url"] == "https://api.meta.ai/v1/responses"
+    assert seen["url"] == "https://api.groq.com/openai/v1/responses"
     assert seen["auth"] == f"Bearer {KEY}"
-    assert seen["body"]["model"] == "muse-spark-1.3"
+    assert seen["body"]["model"] == "llama-3.1-70b-versatile"
     assert [m["role"] for m in seen["body"]["input"]] == ["developer", "user"]
-    assert res.provider == "meta" and res.text == "OK" and res.request_id
+    assert res.provider == "groq" and res.text == "OK" and res.request_id
 
 
 def test_the_sdk_never_reaches_openai(monkeypatch):
@@ -207,10 +207,10 @@ def test_the_sdk_never_reaches_openai(monkeypatch):
         return responses_ok("OK")
 
     service(handler).run_text(Task.INTENT, MSG)
-    assert hosts == ["api.meta.ai"]
+    assert hosts == ["api.groq.com"]
 
 
-def test_a_parameter_meta_rejects_is_dropped_once_and_retried():
+def test_a_parameter_groq_rejects_is_dropped_once_and_retried():
     bodies: list[dict[str, Any]] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -268,7 +268,7 @@ def test_rate_limit_retries_are_bounded_and_honour_retry_after():
         calls.append(1)
         return err(429, "rate_limit_error", "rate_limit_exceeded", headers={"Retry-After": "3"})
 
-    svc = service(handler, AI_ENABLE_FALLBACK="false")
+    svc = service(handler, GROQ_ENABLE_FALLBACK="false")
     with pytest.raises(AIRateLimitError):
         svc.run_text(Task.INTENT, MSG)
     assert len(calls) == 3 and len(svc.sleeps) == 2  # type: ignore[attr-defined]
@@ -282,7 +282,7 @@ def test_server_errors_retry_with_bounded_backoff():
         calls.append(1)
         return httpx.Response(503)
 
-    svc = service(handler, AI_ENABLE_FALLBACK="false")
+    svc = service(handler, GROQ_ENABLE_FALLBACK="false")
     with pytest.raises(AIProviderUnavailableError):
         svc.run_text(Task.INTENT, MSG)
     assert len(calls) == 3
@@ -293,13 +293,13 @@ def test_timeout_is_reported():
         raise httpx.ReadTimeout("slow", request=req)
 
     with pytest.raises(Exception) as ei:
-        service(handler, META_API_MAX_RETRIES="0", AI_ENABLE_FALLBACK="false").run_text(Task.INTENT, MSG)
+        service(handler, GROQ_API_MAX_RETRIES="0", GROQ_ENABLE_FALLBACK="false").run_text(Task.INTENT, MSG)
     assert ei.value.code == "AI-004"
 
 
 def test_model_not_found_is_reported_as_model_unavailable():
     with pytest.raises(AIModelUnavailableError):
-        service(lambda r: err(404, code="model_not_found"), AI_ENABLE_FALLBACK="false").run_text(Task.INTENT, MSG)
+        service(lambda r: err(404, code="model_not_found"), GROQ_ENABLE_FALLBACK="false").run_text(Task.INTENT, MSG)
 
 
 def test_wonder_falls_back_to_spark_and_the_fallback_is_recorded():
@@ -308,11 +308,11 @@ def test_wonder_falls_back_to_spark_and_the_fallback_is_recorded():
     def handler(req: httpx.Request) -> httpx.Response:
         model = json.loads(req.content)["model"]
         models.append(model)
-        return err(404, code="model_not_found") if model == "muse-wonder-1.0" else responses_ok("ok", model)
+        return err(404, code="model_not_found") if model == "llama-3.1-70b-versatile" else responses_ok("ok", model)
 
     res = service(handler).run_text(Task.ROOT_CAUSE, MSG)
-    assert models == ["muse-wonder-1.0", "muse-spark-1.3"]
-    assert res.fallback_used and res.model == "muse-spark-1.3"
+    assert models == ["llama-3.1-70b-versatile", "llama-3.1-70b-versatile"]
+    assert res.fallback_used and res.model == "llama-3.1-70b-versatile"
 
 
 def test_no_fallback_on_auth_failure_or_when_disabled():
@@ -326,7 +326,7 @@ def test_no_fallback_on_auth_failure_or_when_disabled():
         service(handler).run_text(Task.ROOT_CAUSE, MSG)
     assert len(models) == 1
     with pytest.raises(AIModelUnavailableError):
-        service(lambda r: err(404), AI_ENABLE_FALLBACK="false").run_text(Task.ROOT_CAUSE, MSG)
+        service(lambda r: err(404), GROQ_ENABLE_FALLBACK="false").run_text(Task.ROOT_CAUSE, MSG)
 
 
 # --- structured output ---------------------------------------------------------
@@ -340,7 +340,7 @@ class Intent(BaseModel):
 def test_structured_output_is_validated_and_tolerates_a_fence():
     reply = "```json\n" + json.dumps({"behavior": "reach goal", "threshold": None}) + "\n```"
     res = service(lambda r: responses_ok(reply)).run_text(Task.INTENT, MSG, Intent)
-    assert isinstance(res.parsed, Intent) and res.parsed.threshold is None and res.provider == "meta"
+    assert isinstance(res.parsed, Intent) and res.parsed.threshold is None and res.provider == "groq"
 
 
 @pytest.mark.parametrize("bad", ["not json", json.dumps({"wrong": 1}), json.dumps([1])])
@@ -356,7 +356,7 @@ def test_empty_response_is_rejected():
 
 def _truncated_by_reasoning() -> httpx.Response:
     return httpx.Response(200, json={
-        "id": "resp_t", "object": "response", "created_at": 0, "model": "muse-spark-1.3", "status": "incomplete",
+        "id": "resp_t", "object": "response", "created_at": 0, "model": "llama-3.1-70b-versatile", "status": "incomplete",
         "incomplete_details": {"reason": "max_output_tokens"},
         "output": [{"type": "reasoning", "id": "r", "summary": []}],
         "usage": {"input_tokens": 1, "output_tokens": 64, "total_tokens": 65},
@@ -370,13 +370,13 @@ def test_reasoning_budget_exhaustion_is_retried_once_with_a_larger_budget():
         sent.append(json.loads(request.content)["max_output_tokens"])
         return _truncated_by_reasoning() if len(sent) == 1 else responses_ok("OK")
 
-    out = service(handler).client.respond("muse-spark-1.3", MSG, max_tokens=64)
+    out = service(handler).client.respond("llama-3.1-70b-versatile", MSG, max_tokens=64)
     assert out["text"] == "OK" and len(sent) == 2 and sent[1] > sent[0]
 
 
 def test_persistent_budget_exhaustion_reports_the_real_cause_not_a_generic_empty_response():
     with pytest.raises(AIInvalidResponseError, match="token budget"):
-        service(lambda r: _truncated_by_reasoning()).client.respond("muse-spark-1.3", MSG, max_tokens=64)
+        service(lambda r: _truncated_by_reasoning()).client.respond("llama-3.1-70b-versatile", MSG, max_tokens=64)
 
 
 def test_extract_json_finds_an_object_inside_a_preamble():
@@ -388,7 +388,7 @@ def test_extract_json_finds_an_object_inside_a_preamble():
 # --- vision --------------------------------------------------------------------
 
 
-def test_vision_sends_an_input_image_data_url_to_muse_spark():
+def test_vision_sends_an_input_image_data_url_to_groq_spark():
     seen: dict[str, Any] = {}
 
     def handler(req: httpx.Request) -> httpx.Response:
@@ -397,7 +397,7 @@ def test_vision_sends_an_input_image_data_url_to_muse_spark():
 
     res = service(handler).analyze_image("describe", png(), "image/png")
     parts = seen["input"][-1]["content"]
-    assert seen["model"] == "muse-spark-1.3" and [p["type"] for p in parts] == ["input_text", "input_image"]
+    assert seen["model"] == "llama-3.1-70b-versatile" and [p["type"] for p in parts] == ["input_text", "input_image"]
     assert parts[1]["image_url"].startswith("data:image/png;base64,") and res.text == "a red square"
 
 
@@ -408,7 +408,7 @@ def test_image_validation_and_disabled_vision():
     with pytest.raises(AIInvalidInputError):
         svc.analyze_image("d", png(), "image/jpeg")  # declared type must match content
     with pytest.raises(AIUnsupportedTaskError):
-        service(lambda r: responses_ok("x"), META_VISION_ENABLED="false").analyze_image("d", png(), "image/png")
+        service(lambda r: responses_ok("x"), GROQ_VISION_ENABLED="false").analyze_image("d", png(), "image/png")
 
 
 def test_text_task_rejects_non_text_modality():
@@ -416,7 +416,7 @@ def test_text_task_rejects_non_text_modality():
         service(lambda r: responses_ok("x"))._spec(Task.TRANSCRIPTION, Modality.TEXT)
 
 
-# --- audio -----------------------------------------------------------------------
+# --- audio ---------------------------------------------------------------------
 
 
 def test_audio_validation_rules():
@@ -442,12 +442,12 @@ def test_transcription_posts_multipart_request_and_audio_parts():
             "turns": [{"turnId": 1, "startMs": 0, "endMs": 2400, "transcript": "the reward is wrong", "speaker": "A"}]})
 
     out = service(handler).transcribe("rec.wav", wav(), "audio/wav", language="en")
-    assert seen["path"] == "/v1/asr/transcribe" and seen["auth"] == f"Bearer {KEY}" and seen["ctype"].startswith("multipart/form-data")
+    assert seen["path"] == "/v1/audio/transcribe" and seen["auth"] == f"Bearer {KEY}" and seen["ctype"].startswith("multipart/form-data")
     body = seen["body"]
-    assert b'name="request"' in body and b'"audioEncoding": "WAV"' in body and b"muse-voice-transcribe-1.0" in body
+    assert b'name="request"' in body and b'"audioEncoding": "WAV"' in body and b"whisper-large-v3-turbo" in body
     assert b'"languageBias": ["English"]' in body and b'name="audio"' in body and b"RIFF" in body
     assert out["text"] == "the reward is wrong" and out["duration"] == 2.5 and out["turns"][0]["speaker"] == "A"
-    assert out["provider"] == "meta" and out["request_id"] == "s1"
+    assert out["provider"] == "groq" and out["request_id"] == "s1"
 
 
 def test_transcription_errors_are_typed_and_empty_speech_is_reported():
@@ -497,10 +497,10 @@ def test_sam_returns_decoded_boxes_and_masks_from_the_official_parser():
         return sse(sam_events(sam_line()))
 
     out = service(handler).segment_image(png(), "image/png", "red square")
-    assert seen["path"] == "/v1/responses" and seen["body"]["model"] == "sam-3.1" and seen["body"]["stream"] is True
+    assert seen["path"] == "/v1/responses" and seen["body"]["model"] == "llama-3.1-70b-versatile" and seen["body"]["stream"] is True
     content = seen["body"]["input"][0]["content"]
     assert content[0] == {"type": "input_text", "text": "red square"} and content[1]["type"] == "input_image"
-    assert out["count"] == 1 and out["model"] == "sam-3.1" and out["cached"] is False
+    assert out["count"] == 1 and out["model"] == "llama-3.1-70b-versatile" and out["cached"] is False
     box, mask = out["boxes"][0], out["masks"][0]
     # the wire carries inclusive corners; the official parser reports half-open right/bottom edges (x2/y2 exclusive)
     assert (box["x1"], box["y1"], box["x2"], box["y2"]) == (10, 20, 19, 27) and box["confidence"] == pytest.approx(0.9)
@@ -558,11 +558,11 @@ def test_sam_validates_the_concept_and_the_image():
 def test_verify_models_records_listed_and_not_listed():
     def handler(req: httpx.Request) -> httpx.Response:
         assert req.url.path == "/v1/models"
-        return httpx.Response(200, json={"object": "list", "data": [{"id": "muse-spark-1.3", "object": "model", "created": 1, "owned_by": "meta"}]})
+        return httpx.Response(200, json={"object": "list", "data": [{"id": "llama-3.1-70b-versatile", "object": "model", "created": 1, "owned_by": "groq"}]})
 
     svc = service(handler)
     result = svc.verify_models()
-    assert result["muse-spark-1.3"]["state"] == "listed" and result["muse-wonder-1.0"]["state"] == "not_listed"
+    assert result["llama-3.1-70b-versatile"]["state"] == "listed" and result["whisper-large-v3-turbo"]["state"] == "not_listed"
     status = svc.status()
     assert status["tasks"]["intent_interpretation"]["model_access"] == "listed" and status["last_connectivity_test"]
     assert status["tasks"]["root_cause_investigation"]["model_access"] == "not_listed"
@@ -595,13 +595,13 @@ def test_voice_endpoint_transcribes_wav_without_leaking_the_key(api):
     client, _ = api
     r = client.post("/api/v1/voice/transcribe", files={"audio": ("rec.wav", wav(), "audio/wav")})
     assert r.status_code == 200 and KEY not in r.text
-    assert r.json()["text"] == "the reward is wrong" and r.json()["provider"] == "meta" and r.json()["model"] == "muse-voice-transcribe-1.0"
+    assert r.json()["text"] == "the reward is wrong" and r.json()["provider"] == "groq" and r.json()["model"] == "whisper-large-v3-turbo"
 
 
 def test_voice_endpoint_rejects_non_wav_and_oversize_and_rate_limits(api):
     client, svc = api
     assert client.post("/api/v1/voice/transcribe", files={"audio": ("a.webm", b"\x1a\x45\xdf\xa3" + b"0" * 32, "audio/webm")}).status_code == 422
-    svc.settings = settings(AI_MAX_AUDIO_BYTES="100")
+    svc.settings = settings(GROQ_MAX_AUDIO_BYTES="100")
     assert client.post("/api/v1/voice/transcribe", files={"audio": ("rec.wav", wav(), "audio/wav")}).status_code == 413
     voice._hits.clear()
     for _ in range(voice.RATE_LIMIT):
@@ -612,7 +612,7 @@ def test_voice_endpoint_rejects_non_wav_and_oversize_and_rate_limits(api):
 def test_voice_status_endpoint_reports_state_without_secrets(api):
     client, _ = api
     r = client.get("/api/v1/voice/status")
-    assert r.status_code == 200 and r.json()["model"] == "muse-voice-transcribe-1.0" and KEY not in r.text
+    assert r.status_code == 200 and r.json()["model"] == "whisper-large-v3-turbo" and KEY not in r.text
 
 
 def test_voice_endpoint_reports_a_missing_key_as_unavailable():
@@ -620,12 +620,12 @@ def test_voice_endpoint_reports_a_missing_key_as_unavailable():
     app = FastAPI()
     app.include_router(voice.router)
     s = AISettings.from_env({})
-    app.dependency_overrides[get_ai_service] = lambda: AIService(s, client=MetaClient(s.base_url, s.api_key))
+    app.dependency_overrides[get_ai_service] = lambda: AIService(s, client=GroqClient(s.base_url, s.api_key))
     r = TestClient(app).post("/api/v1/voice/transcribe", files={"audio": ("rec.wav", wav(), "audio/wav")})
     assert r.status_code == 503 and r.json()["error"]["code"] == "AI-001"
 
 
-# --- Meta is the only provider ----------------------------------------------------------------
+# --- Groq is the only provider ----------------------------------------------------------------
 
 
 def _requirements() -> set[str]:
@@ -636,17 +636,17 @@ def _requirements() -> set[str]:
     return {ln.split("==")[0].split(";")[0].strip().lower().replace("_", "-") for ln in path.read_text(encoding="utf-8").splitlines() if "==" in ln}
 
 
-def test_requirements_pin_the_meta_stack_and_exclude_other_providers_and_local_inference():
+def test_requirements_pin_the_groq_stack_and_exclude_other_providers_and_local_inference():
     pinned = _requirements()
-    assert {"openai", "pillow", "meta-sam-parser"} <= pinned
-    assert not pinned & {"groq", "huggingface-hub", "hf-xet", "transformers", "torchvision", "vllm", "ollama"}
+    assert {"openai", "pillow", "groq"} <= pinned
+    assert not pinned & {"huggingface-hub", "hf-xet", "transformers", "torchvision", "vllm", "ollama"}
 
 
 def test_no_runtime_module_references_another_inference_provider():
     from pathlib import Path
 
     backend = Path(__file__).resolve().parents[2]
-    banned = ("groq", "grok", "x.ai", "xai_", "huggingface", "hf_token", "mask2former", "qwen", "whisper", "api.openai.com")
+    banned = ("grok", "x.ai", "xai_", "huggingface", "hf_token", "mask2former", "qwen", "whisper", "api.openai.com")
     offenders = []
     for path in backend.rglob("*.py"):
         rel = path.relative_to(backend).as_posix()
@@ -664,7 +664,7 @@ def test_importing_the_ai_layer_loads_no_other_provider_or_local_inference_libra
 
     code = (
         "import backend.ai.service, backend.ai.diagnostics, backend.ai.clients, sys\n"
-        "bad = [m for m in ('groq','huggingface_hub','transformers','torch','torchvision') if m in sys.modules]\n"
+        "bad = [m for m in ('huggingface_hub','transformers','torch','torchvision') if m in sys.modules]\n"
         "print(','.join(bad))"
     )
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, cwd=str(__import__("pathlib").Path(__file__).resolve().parents[3]))

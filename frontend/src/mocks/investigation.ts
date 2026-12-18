@@ -79,7 +79,7 @@ const DEMO_INVESTIGATION: InvestigationResult = {
     'Model identity is not recorded, and hypotheses are estimates that do not establish cause.',
   ],
   provider: {
-    provider: 'meta_model_api',
+    provider: 'groq_model_api',
     model: null,
     prompt_version: null,
     schema_version: '1.0',
