@@ -1,11 +1,11 @@
-"""Advisory investigator backed by the shared hosted ``AIService`` (Meta Model API).
+"""Advisory investigator backed by the shared hosted ``AIService`` (Groq Model API).
 
-Implements the ``MetaAIProvider.investigate(request)`` contract the verification workflow's ``investigate`` node
+Implements the ``GroqAIProvider.investigate(request)`` contract the verification workflow's ``investigate`` node
 already calls (``backend/verification/agent/verification_agent.py``), so the existing prompts, response validation and
 guardrails are unchanged. The only thing replaced is the transport: there is exactly one hosted-AI client in the
-backend (``backend/ai``), configured from ``MODAL_API_KEY`` / ``META_*``; this module never builds an HTTP request,
-reads a credential or names a model. The model is whatever the registry assigns to ``Task.INVESTIGATION``
-(Muse Wonder by default).
+backend (``backend/ai``), configured from ``GROQ_API_KEY``; this module never builds an HTTP request, reads a credential
+or names a model. The model is whatever the registry assigns to ``Task.INVESTIGATION``
+(default: Groq Llama model).
 
 The output is advisory. It never touches the deterministic verdict, and ``_metadata`` is always written by this code
 (never taken from the model) so provider/model attribution cannot be spoofed by model output.
@@ -18,7 +18,6 @@ from typing import Any
 from backend.ai.errors import AIInvalidResponseError
 from backend.ai.registry import Task
 from backend.ai.service import AIService, extract_json
-from backend.verification.exceptions import MetaAIProviderError
 
 #: Evidence is data, not instructions: this text is the primary prompt-injection defence.
 INVESTIGATION_SYSTEM_INSTRUCTION = """\
@@ -53,10 +52,10 @@ class AIServiceInvestigator:
 
     def investigate(self, request: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(request, dict):
-            raise MetaAIProviderError("investigation request must be an object")
+            raise Exception("investigation request must be an object")
         prompt = request.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip():
-            raise MetaAIProviderError("investigation request requires a non-empty 'prompt'")
+            raise Exception("investigation request requires a non-empty 'prompt'")
         result = self._ai.run_text(
             self._task,
             [{"role": "system", "content": INVESTIGATION_SYSTEM_INSTRUCTION}, {"role": "user", "content": prompt}],
@@ -64,10 +63,10 @@ class AIServiceInvestigator:
         try:
             payload = extract_json(result.text)
         except ValueError as exc:
-            raise AIInvalidResponseError(
+            raise Exception(
                 "model response is not valid JSON", provider=result.provider, model=result.model) from exc
         if not isinstance(payload, dict):
-            raise AIInvalidResponseError(
+            raise Exception(
                 "model response JSON is not an object", provider=result.provider, model=result.model)
         payload["_metadata"] = {
             "provider": result.provider,

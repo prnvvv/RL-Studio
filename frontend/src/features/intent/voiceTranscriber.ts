@@ -2,7 +2,7 @@
  * Voice transcription boundary and the browser-native implementation.
  *
  * `VoiceTranscriber` is a replaceable boundary (approved decision). The app uses
- * the server-backed transcriber (`serverVoiceTranscriber.ts`, Meta Muse Voice
+ * the server-backed transcriber (`serverVoiceTranscriber.ts`, Groq voice transcribe
  * Transcribe through the backend); the browser-native Web Speech engine below is
  * kept behind the same interface but is not the default, because it would send
  * audio to a browser vendor's service rather than the project's hosted provider.

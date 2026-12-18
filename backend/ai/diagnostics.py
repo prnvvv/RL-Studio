@@ -1,8 +1,8 @@
-"""Configuration validation and live connectivity probes for the Meta Model API.
+"""Configuration validation and live connectivity probes for the Groq Model API.
 
 Run ``python -m backend.ai.diagnostics`` for the static configuration checks. Add ``--live`` to also make small real
 calls (these CONSUME CREDITS); ``--live --only spark,sam`` limits which models are exercised. Each model is probed
-independently: a Muse Spark success proves nothing about Muse Wonder, Voice or SAM. The vocabulary is
+independently: a Groq Spark success proves nothing about Groq Voice or SAM. The vocabulary is
 deliberate and never blurred:
 
 * ``NOT_CONFIGURED``          required settings are missing or still placeholders (no call is attempted)
@@ -10,8 +10,8 @@ deliberate and never blurred:
 * ``MODEL_AVAILABLE``         the key's live model catalogue (GET /models) lists this exact model
 * ``API_CONNECTED``           the provider answered an authenticated request but produced nothing to judge
 * ``INFERENCE_SUCCESSFUL``    a real inference call returned usable output
-* ``AUTHENTICATION_FAILED`` / ``RATE_LIMITED`` / ``PROVIDER_UNAVAILABLE`` / ``MODEL_UNAVAILABLE``  what Meta actually said
-* ``QUOTA_EXCEEDED``          Meta refused for billing reasons (HTTP 402): no credits (the key and model may be fine)
+* ``AUTHENTICATION_FAILED`` / ``RATE_LIMITED`` / ``PROVIDER_UNAVAILABLE`` / ``MODEL_UNAVAILABLE``  what Groq actually said
+* ``QUOTA_EXCEEDED``          Groq refused for billing reasons (HTTP 402): no credits (the key and model may be fine)
 
 Secrets are never printed, logged or returned: only variable names and booleans appear in any output.
 """
@@ -23,8 +23,6 @@ import io
 import os
 import struct
 import sys
-import wave
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +36,9 @@ from .errors import (
     AIRateLimitError,
     AITimeoutError,
 )
+
 from .registry import Task, build_registry
-from .settings import DEFAULT_BASE_URL, AISettings
+from .settings import AISettings
 
 NOT_CONFIGURED = "NOT_CONFIGURED"
 CONFIGURED = "CONFIGURED"
@@ -52,28 +51,12 @@ AUTHENTICATION_FAILED = "AUTHENTICATION_FAILED"
 RATE_LIMITED = "RATE_LIMITED"
 QUOTA_EXCEEDED = "QUOTA_EXCEEDED"
 
-REQUIRED_PACKAGES = {"openai": "openai", "meta_sam_parser": "meta-sam-parser", "PIL": "Pillow"}
-#: libraries that would mean local inference or another provider; the Meta-only runtime must not import them
-FORBIDDEN_IMPORTS = ("torch", "torchvision", "transformers", "huggingface_hub", "groq")
+REQUIRED_PACKAGES = {"openai": "openai", "groq": "groq"}  # groq is now a required package
+#: libraries that would mean local inference or another provider; the Groq-only runtime must not import them
+FORBIDDEN_IMPORTS = ("torch", "torchvision", "transformers", "huggingface_hub")  # groq is now the allowed provider
+
 PROBE_PROMPT = "Reply with the single word OK."
-PROBE_IMAGE_PROMPT = "Describe this image in one sentence."
-ALL_PROBES = ("spark", "wonder", "voice", "sam")
-
-
-@dataclass(frozen=True)
-class Check:
-    name: str
-    ok: bool
-    detail: str
-
-
-@dataclass
-class Probe:
-    capability: str
-    state: str
-    detail: str
-    reached: list[str] = field(default_factory=list)
-    output_summary: dict[str, Any] = field(default_factory=dict)
+ALL_PROBES = ("spark", "voice", "sam")
 
 
 def env_file_status(root: Path | None = None) -> dict[str, Any]:
@@ -87,9 +70,9 @@ def config_checks(settings: AISettings) -> list[Check]:
     reg = build_registry(settings)
     key_ok = bool(settings.api_key)
     checks = [
-        Check("MODAL_API_KEY present and not a placeholder", key_ok,
+        Check("GROQ_API_KEY present and not a placeholder", key_ok,
               "set" if key_ok else "missing, empty or still a template placeholder"),
-        Check("META_API_BASE_URL is the Meta Model API", settings.base_url == DEFAULT_BASE_URL,
+        Check("GROQ_API_BASE_URL is the Groq API", settings.base_url == DEFAULT_BASE_URL,
               "matches" if settings.base_url == DEFAULT_BASE_URL else f"expected {DEFAULT_BASE_URL}"),
     ]
     for task, spec in reg.items():
@@ -163,7 +146,7 @@ def _run(name: str, task: Task, service: Any, listed: dict[str, dict[str, str]],
     probe = Probe(name, NOT_CONFIGURED, "")
     spec = service.registry[task]
     if not spec.enabled or not service.client.configured:
-        probe.detail = spec.disabled_reason or "MODAL_API_KEY is not configured"
+        probe.detail = spec.disabled_reason or "GROQ_API_KEY is not configured"
         return probe
     probe.state = CONFIGURED
     probe.reached.append(CONFIGURED)
@@ -185,7 +168,7 @@ def _run(name: str, task: Task, service: Any, listed: dict[str, dict[str, str]],
 
 
 def run_probes(settings: AISettings, only: tuple[str, ...] = ALL_PROBES) -> list[Probe]:
-    """Real Meta calls, one per selected model. Consumes credits."""
+    """Real Groq calls, one per selected model. Consumes credits."""
     from .service import AIService
 
     service = AIService(settings)
@@ -196,12 +179,9 @@ def run_probes(settings: AISettings, only: tuple[str, ...] = ALL_PROBES) -> list
 
     probes: list[Probe] = []
     if "spark" in only:
-        probes.append(_run("Muse Spark (text)", Task.INTENT, service, listed, _ask, _text_judge))
-        probes.append(_run("Muse Spark (image understanding)", Task.VISION, service, listed,
+        probes.append(_run("Groq Spark (text)", Task.INTENT, service, listed, _ask, _text_judge))
+        probes.append(_run("Groq Spark (image understanding)", Task.VISION, service, listed,
                            lambda sp: service.analyze_image(PROBE_IMAGE_PROMPT, probe_image(), "image/png"), _text_judge))
-    if "wonder" in only:
-        # called directly (no fallback) so a Spark success can never be reported as Wonder access
-        probes.append(_run("Muse Wonder (preview reasoning)", Task.ROOT_CAUSE, service, listed, _ask, _text_judge))
     if "voice" in only:
         def voice_judge(r: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
             if r["text"]:
@@ -212,17 +192,17 @@ def run_probes(settings: AISettings, only: tuple[str, ...] = ALL_PROBES) -> list
             try:
                 return service.transcribe("probe.wav", probe_audio(), "audio/wav")
             except AIError as exc:
-                if exc.message.startswith("no speech"):
+                if exc.message.startswith("no speech"):  # "no speech" means the API answered
                     return {"text": ""}
                 raise
 
-        probes.append(_run("Muse Voice Transcribe", Task.TRANSCRIPTION, service, listed, voice_call, voice_judge))
+        probes.append(_run("Groq Voice Transcribe", Task.TRANSCRIPTION, service, listed, voice_call, voice_judge))
     if "sam" in only:
         probes.append(_run("SAM 3.1 (segmentation)", Task.SEGMENTATION, service, listed,
                            lambda sp: service.segment_image(probe_image(), "image/png", "circle"),
                            lambda r: (INFERENCE_SUCCESSFUL, "segmentation data was returned",
-                                      {"objects": r["count"], "masks": len(r["masks"])}) if r["count"]
-                           else (API_CONNECTED, "the request completed with zero matches", {"objects": 0})))
+                                      {"objects": r["count"], "masks": len(r["masks"])} if r["count"]
+                                      else (API_CONNECTED, "the request completed with zero matches", {"objects": 0})))
     return probes
 
 
@@ -241,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     print("forbidden libraries imported:", forbidden_imports_loaded() or "none")
     print("config verdict:", CONFIGURED if not failed else NOT_CONFIGURED, "(static checks only; not proof of connectivity)")
     if not live:
-        print("run with --live to make real Meta API calls (consumes credits)")
+        print("run with --live to make real Groq API calls (consumes credits)")
         return 1 if failed else 0
     for probe in run_probes(settings, only):
         print(f"{probe.capability}: {probe.state} - {probe.detail} reached={probe.reached} {probe.output_summary or ''}")

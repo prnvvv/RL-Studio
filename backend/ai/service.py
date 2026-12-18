@@ -1,8 +1,8 @@
-"""Task-routed hosted AI service (Meta Model API only).
+"""Task-routed hosted AI service (Groq Model API only).
 
 Only the model registered for a task is invoked. A fallback is used only when it is registered, enabled and
-modality-compatible (Muse Wonder preview tasks -> Muse Spark), and the model actually used is always reported.
-Output is advisory: nothing here decides a verification verdict.
+modality-compatible (Groq Llama tasks -> Groq Spark), and the model actually used is always reported. Output is advisory:
+nothing here decides a verification verdict.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from .clients import MetaClient
+from .clients import GroqClient
 from .errors import (
     AIAuthError,
     AIConfigurationError,
@@ -47,7 +47,7 @@ M = TypeVar("M", bound=BaseModel)
 #: errors after which trying the (compatible) fallback model is reasonable
 _FALLBACK_ON = (AIRateLimitError, AITimeoutError, AIProviderUnavailableError, AIModelUnavailableError)
 
-#: Meta Voice Transcribe accepts mono 16-bit PCM WAV at 16 or 24 kHz, up to 10 minutes / 32 MB
+#: Groq Voice Transcribe accepts mono 16-bit PCM WAV at 16 or 24 kHz, up to 10 minutes / 32 MB
 VOICE_SAMPLE_RATES = (16000, 24000)
 VOICE_MAX_SECONDS = 600
 VOICE_MAX_BYTES = 32 * 1024 * 1024
@@ -58,9 +58,9 @@ _FENCE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL | re.IGNORE
 
 
 def validate_audio(content: bytes, content_type: str | None, max_bytes: int) -> str:
-    """Validate a WAV recording against Meta's documented constraints; returns ``audio/wav``.
+    """Validate a WAV recording against Groq's documented constraints; returns ``audio/wav``.
 
-    Meta transcribes only mono, 16-bit PCM WAV at 16 kHz or 24 kHz (<= 10 minutes, <= 32 MB). The browser client
+    Groq transcribes only mono, 16-bit PCM WAV at 16 kHz or 24 kHz (<= 10 minutes, <= 32 MB). The browser client
     encodes to that format; anything else is rejected with an actionable message rather than silently converted.
     """
     if not content:
@@ -69,12 +69,12 @@ def validate_audio(content: bytes, content_type: str | None, max_bytes: int) -> 
         raise AIPayloadTooLargeError(f"the audio file exceeds the {min(max_bytes, VOICE_MAX_BYTES) // (1024 * 1024)} MB limit")
     mime = (content_type or "").split(";")[0].strip().lower()
     if mime not in {"audio/wav", "audio/x-wav", "audio/wave"}:
-        raise AIInvalidInputError("unsupported audio type: Meta transcription requires a WAV recording")
+        raise AIInvalidInputError("unsupported audio type: Groq transcription requires a WAV recording")
     if content[:4] != b"RIFF" or content[8:12] != b"WAVE":
         raise AIInvalidInputError("the audio content does not match its declared type")
     try:
         with wave.open(io.BytesIO(content), "rb") as wav:
-            channels, width, rate, frames = wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes()
+            channels, width, rate, frames = wav.getnchannels(), wav.getsampwidth(), wav.getnframes(), wav.getnframes()
     except (wave.Error, EOFError) as exc:
         raise AIInvalidInputError("the WAV file is not readable PCM audio") from exc
     if channels != 1 or width != 2 or rate not in VOICE_SAMPLE_RATES:
@@ -119,10 +119,10 @@ class AIResult:
 
 
 class AIService:
-    def __init__(self, settings: AISettings, *, client: MetaClient | None = None) -> None:
+    def __init__(self, settings: AISettings, *, client: GroqClient | None = None) -> None:
         self.settings = settings
         self.registry = build_registry(settings)
-        self.client = client or MetaClient(
+        self.client = client or GroqClient(
             settings.base_url, settings.api_key, timeout=settings.timeout_seconds, backoff=settings.retry_backoff_seconds)
         #: model id -> verification state from the last ``verify_models`` call (never inferred from configuration)
         self._access: dict[str, dict[str, str]] = {}
@@ -139,7 +139,7 @@ class AIService:
             if not s.enabled:
                 state, reason = "disabled", s.disabled_reason
             elif not has_key:
-                state, reason = "unconfigured", "MODAL_API_KEY is not configured"
+                state, reason = "unconfigured", "GROQ_API_KEY is not configured"
             else:
                 state, reason = "configured", ""
             access = self._access.get(s.model, {"state": "not_verified", "detail": "run the connectivity check"})
@@ -166,7 +166,7 @@ class AIService:
         else:
             result = {m: ({"state": "listed", "detail": "the model is enabled for this key"} if m in available
                           else {"state": "not_listed", "detail": "the model is not in this key's catalogue"})
-                      for m in models}
+                        for m in models}
         self._access.update(result)
         self._last_check = time.time()
         return result
@@ -211,7 +211,7 @@ class AIService:
 
     # -- audio ------------------------------------------------------------
     def transcribe(self, filename: str, content: bytes, content_type: str | None, language: str | None = None) -> dict[str, Any]:
-        """Transcribe a WAV recording with Muse Voice Transcribe. Audio is never persisted."""
+        """Transcribe a WAV recording with Groq Voice Transcribe. Audio is never persisted."""
         spec = self._spec(Task.TRANSCRIPTION, Modality.AUDIO)
         validate_audio(content, content_type, self.settings.max_audio_bytes)
         bias = [_LANGUAGE_NAMES.get(language.lower().split("-")[0], language)] if language else None
@@ -224,7 +224,7 @@ class AIService:
 
     # -- vision -----------------------------------------------------------
     def analyze_image(self, prompt: str, image: bytes, content_type: str | None) -> AIResult:
-        """Visual investigation with Muse Spark's image understanding."""
+        """Visual investigation with Groq Spark's image understanding."""
         spec = self._spec(Task.VISION, Modality.VISION)
         mime = validate_image(image, content_type, self.settings.max_image_bytes)
         out = self.client.vision_respond(
