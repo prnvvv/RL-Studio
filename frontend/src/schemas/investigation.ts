@@ -54,7 +54,7 @@ export interface SuggestedAction {
 
 /** Provider identity actually recorded for the investigation, if known. */
 export interface InvestigationProvider {
-  /** Configured provider, e.g. 'meta_model_api'. Never invented per-call. */
+  /** Configured provider, e.g. 'groq_model_api'. Never invented per-call. */
   provider: string
   /**
    * Model identifier only when the backend recorded it; model names are never

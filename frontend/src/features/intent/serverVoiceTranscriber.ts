@@ -1,6 +1,6 @@
 /**
- * Server-backed dictation: record with the microphone, encode to WAV, and let the backend transcribe it with Meta's
- * hosted Muse Voice Transcribe model (`POST /api/v1/voice/transcribe`).
+ * Server-backed dictation: record with the microphone, encode to WAV, and let the backend transcribe it with Groq's
+ * hosted voice transcribe model (`POST /api/v1/voice/transcribe`).
  *
  * Implements the existing `VoiceTranscriber` boundary, so the dictation UI is unchanged. Honest states only:
  * microphone permission is requested on an explicit `start()`, `transcribing` is reported while the backend works, a

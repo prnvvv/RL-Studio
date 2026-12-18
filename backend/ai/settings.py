@@ -1,6 +1,6 @@
-"""Environment-driven AI configuration for the Meta Model API. Secrets are never exposed via ``public()``.
+"""Environment-driven AI configuration for the Groq Model API. Secrets are never exposed via ``public()``.
 
-One shared credential (``MODAL_API_KEY``) serves every Meta-hosted model. Every model identifier, feature flag and
+One shared credential (``GROQ_API_KEY``) serves every Groq-hosted model. Every model identifier, feature flag and
 reliability setting below is read from the environment and consumed by ``registry.build_registry``.
 """
 
@@ -10,7 +10,8 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-DEFAULT_BASE_URL = "https://api.meta.ai/v1"
+DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 def _bool(value: str | None, default: bool) -> bool:
@@ -57,7 +58,6 @@ class AISettings:
     investigation_model: str
     recovery_planning_model: str
     vision_model: str
-    voice_model: str
     segmentation_model: str
     enable_vision: bool
     enable_voice: bool
@@ -71,7 +71,7 @@ class AISettings:
     log_responses: bool
     max_audio_bytes: int
     max_image_bytes: int
-    #: the one shared Meta credential. Never exposed (repr/public()).
+    #: the one shared Groq credential. Never exposed (repr/public()).
     api_key: str = field(default="", repr=False)
 
     @classmethod
@@ -86,51 +86,47 @@ class AISettings:
             for candidate in (root / "backend" / ".env", root / ".env"):
                 load_dotenv(candidate, override=False)
         e = os.environ if env is None else env
-        default_model = _str(e, "META_DEFAULT_MODEL", "muse-spark-1.3")
+        default_model = _str(e, "GROQ_DEFAULT_MODEL", DEFAULT_MODEL)
 
         def model(name: str, default: str) -> str:
             return _str(e, name, default)
 
         spark = default_model
         return cls(
-            api_key=_secret(e, "MODAL_API_KEY"),
-            base_url=_str(e, "META_API_BASE_URL", DEFAULT_BASE_URL).rstrip("/"),
+            api_key=_secret(e, "GROQ_API_KEY"),
+            base_url=_str(e, "GROQ_API_BASE_URL", DEFAULT_BASE_URL).rstrip("/"),
             default_model=default_model,
-            intent_model=model("META_INTENT_MODEL", spark),
-            requirements_model=model("META_REQUIREMENTS_MODEL", spark),
-            general_model=model("META_GENERAL_MODEL", spark),
-            root_cause_model=model("META_ROOT_CAUSE_MODEL", "muse-wonder-1.0"),
-            investigation_model=model("META_INVESTIGATION_MODEL", "muse-wonder-1.0"),
-            recovery_planning_model=model("META_RECOVERY_PLANNING_MODEL", "muse-wonder-1.0"),
-            vision_model=model("META_VISION_MODEL", spark),
-            voice_model=model("META_VOICE_MODEL", "muse-voice-transcribe-1.0"),
-            segmentation_model=model("META_SEGMENTATION_MODEL", "sam-3.1"),
-            enable_vision=_bool(e.get("META_VISION_ENABLED"), True),
-            enable_voice=_bool(e.get("META_VOICE_ENABLED"), True),
-            enable_segmentation=_bool(e.get("META_SEGMENTATION_ENABLED"), True),
-            enable_wonder=_bool(e.get("META_WONDER_ENABLED"), True),
-            timeout_seconds=max(1.0, _float(e.get("META_API_TIMEOUT_SECONDS"), 90.0)),
-            max_retries=max(0, _int(e.get("META_API_MAX_RETRIES"), 2)),
-            retry_backoff_seconds=max(0.0, _float(e.get("META_API_RETRY_BACKOFF_SECONDS"), 1.0)),
-            # Muse Wonder is a preview model: when it is unavailable, its tasks may fall back to Muse Spark.
-            # Both are Meta models; the model actually used is always reported (never silent).
-            enable_fallback=_bool(e.get("AI_ENABLE_FALLBACK"), True),
-            log_prompts=_bool(e.get("AI_LOG_PROMPTS"), False),
-            log_responses=_bool(e.get("AI_LOG_RESPONSES"), False),
-            max_audio_bytes=_int(e.get("AI_MAX_AUDIO_BYTES"), 10 * 1024 * 1024),
-            max_image_bytes=_int(e.get("AI_MAX_IMAGE_BYTES"), 8 * 1024 * 1024),
+            intent_model=model("GROQ_INTENT_MODEL", spark),
+            requirements_model=model("GROQ_REQUIREMENTS_MODEL", spark),
+            general_model=model("GROQ_GENERAL_MODEL", spark),
+            root_cause_model=model("GROQ_ROOT_CAUSE_MODEL", spark),
+            investigation_model=model("GROQ_INVESTIGATION_MODEL", spark),
+            recovery_planning_model=model("GROQ_RECOVERY_PLANNING_MODEL", spark),
+            vision_model=model("GROQ_VISION_MODEL", spark),
+            segmentation_model=model("GROQ_SEGMENTATION_MODEL", spark),
+            enable_vision=_bool(e.get("GROQ_VISION_ENABLED"), True),
+            enable_voice=False,
+            enable_segmentation=_bool(e.get("GROQ_SEGMENTATION_ENABLED"), True),
+            enable_wonder=_bool(e.get("GROQ_WONDER_ENABLED"), False),
+            timeout_seconds=max(1.0, _float(e.get("GROQ_API_TIMEOUT_SECONDS"), 90.0)),
+            max_retries=max(0, _int(e.get("GROQ_API_MAX_RETRIES"), 2)),
+            retry_backoff_seconds=max(0.0, _float(e.get("GROQ_API_RETRY_BACKOFF_SECONDS"), 1.0)),
+            enable_fallback=_bool(e.get("GROQ_ENABLE_FALLBACK"), True),
+            log_prompts=_bool(e.get("GROQ_LOG_PROMPTS"), False),
+            log_responses=_bool(e.get("GROQ_LOG_RESPONSES"), False),
+            max_audio_bytes=_int(e.get("GROQ_MAX_AUDIO_BYTES"), 10 * 1024 * 1024),
+            max_image_bytes=_int(e.get("GROQ_MAX_IMAGE_BYTES"), 8 * 1024 * 1024),
         )
 
     def public(self) -> dict[str, object]:
         """Configuration safe to return from an API: booleans instead of secrets."""
         return {
-            "provider": "meta",
+            "provider": "groq",
             "base_url": self.base_url,
             "api_key_configured": bool(self.api_key),
-            "api_key_variable": "MODAL_API_KEY",
+            "api_key_variable": "GROQ_API_KEY",
             "fallback_enabled": self.enable_fallback,
             "vision_enabled": self.enable_vision,
             "voice_enabled": self.enable_voice,
             "segmentation_enabled": self.enable_segmentation,
-            "wonder_enabled": self.enable_wonder,
         }

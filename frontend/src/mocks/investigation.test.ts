@@ -58,7 +58,7 @@ describe('mock investigation adapter', () => {
     await mockInvestigationAdapter.requestInvestigation(DEMO_INCIDENT_ID)
     const result = await mockInvestigationAdapter.getInvestigation(DEMO_INCIDENT_ID)
     expect(result?.suggested_action?.requires_confirmation).toBe(true)
-    expect(result?.provider?.provider).toBe('meta_model_api')
+    expect(result?.provider?.provider).toBe('groq_model_api')
     // Model identity is unknown in the fixture; it must stay null, never a name.
     expect(result?.provider?.model).toBeNull()
     expect(result?.missing_evidence.length).toBeGreaterThan(0)
