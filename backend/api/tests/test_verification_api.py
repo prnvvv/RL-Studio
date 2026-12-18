@@ -19,7 +19,7 @@ from backend.api.app import create_app
 from backend.database.config import DatabaseConfig
 from backend.verification.agent.agent_controller import VerificationAgentController
 from backend.verification.exceptions import VerificationError
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 from unit_testing.conftest import make_evidence, make_payload
 
 
@@ -29,7 +29,7 @@ class VerificationApiTests(unittest.TestCase):
         self.config = DatabaseConfig.for_tests(Path(self.tempdir.name))
         self.client = TestClient(create_app(self.config))
         self.client.__enter__()
-        self.client.app.state.verification_model_client = OfflineMockMetaClient()
+        self.client.app.state.verification_model_client = OfflineMockGroqClient()
 
     def tearDown(self) -> None:
         self.client.__exit__(None, None, None)
@@ -42,7 +42,7 @@ class VerificationApiTests(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["status"], "ready")
         self.assertIs(body["deterministic_verification"], True)
-        self.assertIn(body["meta_ai_provider"], {"configured", "unavailable"})
+        self.assertIn(body["groq_ai_provider"], {"configured", "unavailable"})
 
     def test_verify_runs_the_workflow_and_returns_json(self) -> None:
         response = self.client.post(

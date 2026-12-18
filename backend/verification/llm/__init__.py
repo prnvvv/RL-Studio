@@ -4,15 +4,15 @@ This package provides the shared AI infrastructure for RL Studio's
 intent-verification agent, including:
 
 - ``AIServiceInvestigator`` (``ai_investigator``): the advisory investigator, a thin adapter over the shared
-  hosted ``AIService`` (Meta Model API). It is the only model transport; this package makes no HTTP request itself.
+  hosted ``AIService`` (Groq Model API). It is the only model transport; this package makes no HTTP request itself.
 - Versioned prompt templates (``prompts``).
 - Response parsing and validation (``response_parser``).
 - Model output guardrails (``llm_guardrails``).
 - An offline deterministic investigator (``mock_client``) used by tests and by
-  environments where no Meta credentials are configured.
+  environments where no Groq credentials are configured.
 
 The public API is deliberately small and stable.  Callers depend on the
-``MetaAIProvider`` protocol (``backend.verification.interfaces``), not on a transport.
+``GroqAIProvider`` protocol (``backend.verification.interfaces``), not on a transport.
 
 Typical usage pattern:
 

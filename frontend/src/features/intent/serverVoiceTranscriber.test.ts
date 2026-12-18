@@ -30,7 +30,7 @@ function setup(overrides: Partial<ServerTranscriberDeps> = {}) {
     toWav: vi.fn(async () => new Blob(['wav'], { type: 'audio/wav' })),
     transcribe: vi.fn(async () => ({
       state: 'ok' as const,
-      data: { text: 'reward above 200', duration_seconds: 2, model: 'm', provider: 'meta' },
+      data: { text: 'reward above 200', duration_seconds: 2, model: 'm', provider: 'groq' },
     })),
     ...overrides,
   }

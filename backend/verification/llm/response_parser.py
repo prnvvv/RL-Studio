@@ -1,6 +1,6 @@
 """Structured response parsing and validation for RL Studio's LLM layer.
 
-Provides a central parser for model outputs from the Meta Model API,
+Provides a central parser for model outputs from the Groq Model API,
 handling the response format used by the configured endpoint, parsing
 structured responses, and validating data against existing Pydantic models.
 
@@ -27,7 +27,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel, Field, ValidationError
 
 from backend.verification.exceptions import (  # typed parsing errors
-    MetaAIProviderError,
+    GroqAIProviderError,
 )
 
 T = TypeVar("T", bound=BaseModel)
@@ -43,7 +43,7 @@ def extract_model_content(response: dict[str, Any]) -> str:
     """Extract the plain-text model content from a provider response.
 
     Supports both the Responses API and Chat Completions formats.
-    Raises ``MetaAIProviderError`` if the response does not contain
+    Raises ``GroqAIProviderError`` if the response does not contain
     recognisable content.
     """
     # Chat Completions style
@@ -76,7 +76,7 @@ def extract_model_content(response: dict[str, Any]) -> str:
             if not any(s in lower for s in ["id", "request", "model", "usage"]):
                 return val
     # If we get here, the response format is unrecognised.
-    raise MetaAIProviderError(
+    raise GroqAIProviderError(
         "Unable to extract model content from the API response.",
         details={"response_keys": list(response.keys())},
     )
@@ -135,7 +135,7 @@ def parse_json_content(content: str) -> dict[str, Any]:
     try:
         parsed = json.loads(content)
     except json.JSONDecodeError as exc:
-        raise MetaAIProviderError(
+        raise GroqAIProviderError(
             f"Failed to parse model JSON output: {exc}",
             details={"raw_content": content[:200]},
         ) from exc
@@ -156,7 +156,7 @@ def parse_structured_response(
         A 2-tuple of (validated_model, metadata).
 
     Raises:
-        MetaAIProviderError: If the response content cannot be extracted or
+        GroqAIProviderError: If the response content cannot be extracted or
             the parsed data does not validate against *target_model*.
     """
     # Step 1: extract the plain‑text content from the provider's response.
@@ -167,9 +167,9 @@ def parse_structured_response(
     parsed: dict[str, Any]
     try:
         parsed = parse_json_content(content)
-    except MetaAIProviderError:
+    except GroqAIProviderError:
         # If JSON parsing fails, re‑raise — we do not attempt automatic repair.
-        raise MetaAIProviderError(
+        raise GroqAIProviderError(
             "Model output is not valid JSON — structured-output failed.",
             details={"raw_content": content[:200]},
         )
@@ -177,7 +177,7 @@ def parse_structured_response(
     try:
         validated = target_model(**parsed)
     except ValidationError as exc:
-        raise MetaAIProviderError(
+        raise GroqAIProviderError(
             f"Parsed model output does not validate against the canonical schema: {exc}",
             details={"parsed": parsed},
         ) from exc
@@ -207,9 +207,9 @@ class ParsingFailure(BaseModel):
 
 def classify_parsing_failure(exc: Exception, raw_content: str | None = None) -> ParsingFailure:
     """Classify a parsing exception into a typed ``ParsingFailure``."""
-    if isinstance(exc, MetaAIProviderError):
+    if isinstance(exc, GroqAIProviderError):
         return ParsingFailure(
-            failure_type="meta_ai_provider_error",
+            failure_type="groq_ai_provider_error",
             message=str(exc),
             raw_content=raw_content,
             suggested_action="reject_and_report",

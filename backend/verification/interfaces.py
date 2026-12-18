@@ -1,6 +1,6 @@
 """Stable component contracts (protocols / interfaces) for the verification subsystem.
 
-These protocols define the contracts that the Meta AI adapter, verification
+These protocols define the contracts that the Groq AI adapter, verification
 engine, workflow planner, and downstream consumers depend on.  Implementations
 must satisfy these interfaces; the interfaces themselves contain no business
 logic.
@@ -24,12 +24,12 @@ from backend.verification.models import (
 )
 
 # ---------------------------------------------------------------------------
-# 1. Meta AI provider interface
+# 1. Groq AI provider interface
 # ---------------------------------------------------------------------------
 
 
-class MetaAIProvider(Protocol):
-    """Protocol for a replaceable Meta AI provider adapter.
+class GroqAIProvider(Protocol):
+    """Protocol for a replaceable Groq AI provider adapter.
 
     Implementations receive a structured request/context and return a typed,
     structured response.  The caller must not assume any particular SDK, model
@@ -440,7 +440,7 @@ class VerificationService(Protocol):
     returns or retrieves a typed result/report.
 
     This is the primary entry point for the verification pipeline.  Concrete
-    implementations will compose the ``MetaAIProvider``, ``IntentInterpretation``,
+    implementations will compose the ``GroqAIProvider``, ``IntentInterpretation``,
     ``WorkflowPlanner``, individual ``VerificationTool`` s, and
     ``VerificationStorage`` to produce a complete investigation cycle.
     """
@@ -455,7 +455,7 @@ class VerificationService(Protocol):
 
         The concrete implementation should:
         1. Validate the input.
-        2. Optionally call the ``MetaAIProvider`` for intent interpretation
+        2. Optionally call the ``GroqAIProvider`` for intent interpretation
            and workflow planning.
         3. Execute applicable deterministic checks via registered
            ``VerificationTool`` s.
@@ -476,7 +476,7 @@ class VerificationService(Protocol):
         Raises:
             InputValidationError: If the input or context is malformed.
             ProviderTimeoutError / ProviderRateLimitError / ProviderRefusalError:
-                If the Meta AI provider is involved and fails.
+                If the Groq AI provider is involved and fails.
             PersistenceError: If saving the result fails.
         """
         ...

@@ -9,9 +9,7 @@ Credentials are sent only in the Authorization header. Error messages are saniti
 
 from __future__ import annotations
 
-import asyncio
 import base64
-import json
 import logging
 import random
 import time
@@ -20,7 +18,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import httpx
-from groq import Groq
+from groq import APIConnectionError, APITimeoutError, Groq
 
 from .errors import (
     AIAuthError,
@@ -101,12 +99,18 @@ class GroqClient:
 
     def _translate(self, exc: Exception, model: str | None) -> tuple[AIError, float | None]:
         """Map a Groq SDK/HTTP exception to a typed AIError."""
+        if isinstance(exc, APITimeoutError):
+            return AITimeoutError("Groq request timed out", provider=PROVIDER, model=model), None
+        if isinstance(exc, APIConnectionError):
+            return AIProviderUnavailableError("Groq could not be reached", provider=PROVIDER, model=model), None
         # Groq SDK exceptions (APIStatusError and subclasses) expose ``status_code`` and ``body`` directly.
         status = getattr(exc, "status_code", None)
         if isinstance(status, int):
             body = getattr(exc, "body", None)
-            headers = getattr(exc, "headers", None)
-            return self._classify_status(status, model, body), self._retry_after(headers)
+            err = self._classify_status(status, model, body)
+            err.param = _error_param(body)  # type: ignore[attr-defined]
+            headers = getattr(exc, "headers", None) or getattr(getattr(exc, "response", None), "headers", None)
+            return err, self._retry_after(headers)
         # httpx-style exceptions may carry a response object.
         response = getattr(exc, "response", None)
         status = getattr(response, "status_code", None)
@@ -120,7 +124,7 @@ class GroqClient:
         while True:
             try:
                 return do()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - SDK/transport raise many types; all are translated to AIError below
                 err, retry_after = self._translate(exc, model)
             param = getattr(err, "param", None)
             if droppable is not None and isinstance(err, AIInvalidInputError) and param in droppable and param in DROPPABLE_PARAMS:
@@ -221,7 +225,7 @@ class GroqClient:
         ]})
         return self.respond(model, messages, retries=retries, timeout=timeout, max_tokens=max_tokens)
 
-    # -- voice (Groq Whisper) -----------------------------------------------
+    # -- voice (Groq audio) ------------------------------------------------
     def transcribe(
         self,
         model: str,
@@ -235,7 +239,7 @@ class GroqClient:
         keywords: list[str] | None = None,
         session_id: str | None = None,
     ) -> dict[str, Any]:
-        """``POST /audio/transcriptions``: multipart ``file`` + ``model``; Groq Whisper JSON response."""
+        """``POST /audio/transcriptions``: multipart ``file`` + ``model``; Groq audio JSON response."""
         self._require_key()
         data: dict[str, Any] = {"model": model, "response_format": "verbose_json"}
         if language_bias:
@@ -333,6 +337,12 @@ class GroqClient:
             return float(headers.get("retry-after")) if headers is not None and headers.get("retry-after") else None
         except (TypeError, ValueError):
             return None
+
+
+def _error_param(body: Any) -> str | None:
+    err = body.get("error", body) if isinstance(body, dict) else None
+    param = err.get("param") if isinstance(err, dict) else None
+    return param if isinstance(param, str) else None
 
 
 def _usage(resp: Any) -> dict[str, Any] | None:

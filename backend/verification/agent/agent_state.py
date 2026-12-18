@@ -2,7 +2,7 @@
 
 The state is a deliberately small, explicit dataclass.  Every field that a
 node reads or writes is declared here so that the workflow contract is
-reviewable and testable.  Optional integrations (Meta AI investigation) are
+reviewable and testable.  Optional integrations (Groq AI investigation) are
 declared as optional fields and never influence the deterministic status.
 """
 
@@ -50,8 +50,8 @@ class VerificationState:
     error: str | None = None
     retry_count: int = 0
 
-    # Meta AI investigation (optional, advisory only).  ``model_client`` is an
-    # injected provider implementing ``MetaAIProviderProtocol``; when it is
+    # Groq AI investigation (optional, advisory only).  ``model_client`` is an
+    # injected provider implementing ``GroqAIProviderProtocol``; when it is
     # ``None`` no model call is attempted and ``diagnosis`` stays ``None``.
     model_client: Any | None = None
     investigation_pending: bool = False

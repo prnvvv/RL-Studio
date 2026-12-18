@@ -1,4 +1,4 @@
-"""Fixtures: a real temp database seeded through the real provenance service, and a scripted Meta transport."""
+"""Fixtures: a real temp database seeded through the real provenance service, and a scripted Groq transport."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ VERIFICATION = "verification_1"
 
 
 class ScriptedWonder:
-    """Answers Meta Responses API requests; records each one. ``reply`` is the JSON object the model 'returns'."""
+    """Answers Groq Chat Completions requests; records each one. ``reply`` is the JSON object the model 'returns'."""
 
     def __init__(self, reply: dict[str, Any] | str | None = None) -> None:
         self.reply: dict[str, Any] | str = reply if reply is not None else {}
@@ -46,7 +46,7 @@ class ScriptedWonder:
 
     @property
     def user_payload(self) -> dict[str, Any]:
-        return json.loads(self.calls[-1]["input"][-1]["content"])["incident_evidence"]
+        return json.loads(self.calls[-1]["messages"][-1]["content"])["incident_evidence"]
 
 
 @dataclass

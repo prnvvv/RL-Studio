@@ -5,7 +5,7 @@
 
 Person 3 is responsible for implementing an independent verification and diagnosis subsystem for Self-Healing RL Studio.
 
-The subsystem receives developer intent, environment and agent configuration, and actual execution evidence from Person 2. It converts these inputs into explicit requirements, plans and executes verification workflows, identifies discrepancies, investigates incidents using Meta AI, and generates validated evidence packages for Person 4.
+The subsystem receives developer intent, environment and agent configuration, and actual execution evidence from Person 2. It converts these inputs into explicit requirements, plans and executes verification workflows, identifies discrepancies, investigates incidents using Groq AI, and generates validated evidence packages for Person 4.
 
 This is not a simple rule checker, confidence calculator, or LLM wrapper.
 
@@ -65,7 +65,7 @@ The subsystem must:
 9. Aggregate and validate results.
 10. Detect and classify discrepancies.
 11. Construct a traceable evidence package.
-12. Plan and conduct an adaptive investigation using Meta AI and approved tools.
+12. Plan and conduct an adaptive investigation using Groq AI and approved tools.
 13. Validate the resulting diagnosis.
 14. Persist generated records safely.
 15. Produce a structured handoff for Person 4.
@@ -105,7 +105,7 @@ backend/
     ├── evidence_builder.py
     ├── evidence_validator.py
     ├── investigation_planner.py
-    ├── meta_ai.py
+    ├── groq_ai.py
     ├── prompts.py
     ├── investigation_tools.py
     ├── investigation_engine.py
@@ -224,7 +224,7 @@ Do not create duplicate modules simply to match the proposed names.
                 +------------+------------+
                 |                         |
                 v                         v
-           Approved Tools            Meta AI
+           Approved Tools            Groq AI
                 |                         |
                 +------------+------------+
                              |
@@ -249,7 +249,7 @@ Do not create duplicate modules simply to match the proposed names.
 
 This diagram represents logical components and their responsibilities. It does not require every component to be implemented as a separate AI agent.
 
-The verification planner and investigation planner may use the same underlying Meta AI provider while remaining separate components with different objectives and tool permissions.
+The verification planner and investigation planner may use the same underlying Groq AI provider while remaining separate components with different objectives and tool permissions.
 
 ---
 
@@ -497,7 +497,7 @@ For example:
 - A suspicious reward trend may require more observations or a baseline comparison.
 - Missing execution records may require a request for additional evidence.
 
-The planner may use Meta AI to propose a workflow, but the generated plan must be validated against a registry of supported checks.
+The planner may use Groq AI to propose a workflow, but the generated plan must be validated against a registry of supported checks.
 
 The system must not execute arbitrary code merely because the model proposed it.
 
@@ -761,9 +761,9 @@ The system should be able to investigate incomplete evidence packages, but the r
 
 ## 14. Autonomous Diagnosis Agent
 
-> **Implementation status:** the implemented diagnosis is a bounded, advisory LangGraph workflow in `backend/diagnosis/` (`load_context -> reuse_check -> gate -> reason -> ground -> persist`) exposed by `POST /api/v1/incidents/{incident_id}/investigations` and `/recovery-recommendations`. It makes one evidence-grounded Muse Wonder call per distinct evidence context; it has no autonomous tool loop. The planner, engine and tools files below are not implemented.
+> **Implementation status:** the implemented diagnosis is a bounded, advisory LangGraph workflow in `backend/diagnosis/` (`load_context -> reuse_check -> gate -> reason -> ground -> persist`) exposed by `POST /api/v1/incidents/{incident_id}/investigations` and `/recovery-recommendations`. It makes one evidence-grounded Groq call per distinct evidence context; it has no autonomous tool loop. The planner, engine and tools files below are not implemented.
 
-**Files:** `diagnosis/investigation_planner.py`, `diagnosis/investigation_engine.py`, `diagnosis/investigation_tools.py`, `diagnosis/meta_ai.py`
+**Files:** `diagnosis/investigation_planner.py`, `diagnosis/investigation_engine.py`, `diagnosis/investigation_tools.py`, `diagnosis/groq_ai.py`
 
 The diagnosis agent investigates the incident rather than merely generating a response from a single prompt.
 
@@ -861,13 +861,13 @@ A stopped investigation must report whether it completed successfully or remaine
 
 ---
 
-## 15. Meta AI Integration
+## 15. Groq AI Integration
 
-> **Implementation status:** there is no `diagnosis/meta_ai.py`. The single provider adapter is `backend/ai/` (`MetaClient` + `AIService`, configured from `MODAL_API_KEY` and `META_*`; Meta Model API is the only hosted AI provider). The verification workflow's advisory investigator is `backend/verification/llm/ai_investigator.py`, a thin adapter over `AIService`.
+> **Implementation status:** there is no `diagnosis/groq_ai.py`. The single provider adapter is `backend/ai/` (`GroqClient` + `AIService`, configured from `GROQ_API_KEY` and `GROQ_*`; Groq Model API is the only hosted AI provider). The verification workflow's advisory investigator is `backend/verification/llm/ai_investigator.py`, a thin adapter over `AIService`.
 
-**File:** `diagnosis/meta_ai.py`
+**File:** `diagnosis/groq_ai.py`
 
-The Meta AI provider adapter isolates model-specific integration from the rest of the system.
+The Groq AI provider adapter isolates model-specific integration from the rest of the system.
 
 ### Responsibilities
 
@@ -880,7 +880,7 @@ The Meta AI provider adapter isolates model-specific integration from the rest o
 - Structured output validation.
 - Safe logging.
 
-The selected Meta AI model, endpoint, and authentication method must be confirmed before implementation. Do not assume that every Meta AI model is available through a public API.
+The selected Groq AI model, endpoint, and authentication method must be confirmed before implementation. Do not assume that every Groq model is available through a public API.
 
 Credentials must be supplied through an approved configuration mechanism and must not be committed or included in persisted evidence packages.
 
@@ -1057,7 +1057,7 @@ Evaluate false-positive and false-negative behaviour where labelled or controlle
 
 ### 18.4 AI-agent tests
 
-Use a mocked Meta AI provider to test:
+Use a mocked Groq AI provider to test:
 - Intent interpretation.
 - Workflow planning.
 - Tool selection.
@@ -1107,7 +1107,7 @@ A separate test must establish that low reward alone does not automatically prov
 
 ### Testing policy
 
-- Ordinary unit tests must not require live Meta AI credentials.
+- Ordinary unit tests must not require live Groq AI credentials.
 - External provider tests must be explicitly designated as integration tests.
 - Do not claim that a test passed unless it was actually executed.
 - Record environmental blockers and untested behaviour.
@@ -1138,7 +1138,7 @@ The system should distinguish:
 - Unsupported requirements.
 - Verification failure.
 - Anomaly detection failure.
-- Meta AI provider failure.
+- Groq AI provider failure.
 - Invalid diagnosis output.
 - Persistence failure.
 
@@ -1165,7 +1165,7 @@ Implement the system in this order:
 9. Add an initial anomaly-detector interface and a simple evaluated baseline method.
 10. Implement incident detection and classification.
 11. Implement evidence construction and validation.
-12. Confirm the Meta AI provider.
+12. Confirm the Groq AI provider.
 13. Implement the provider adapter and investigation prompts.
 14. Implement the bounded investigation planner and engine.
 15. Implement diagnosis validation and reporting.
@@ -1235,7 +1235,7 @@ Person 3's system must function as a bounded, independent verification and diagn
 
 It must understand the developer's intent, use available configuration and execution evidence, plan and execute appropriate checks, adapt its investigation when new evidence appears, validate its conclusions, and safely preserve the results.
 
-**Rule-based verification provides deterministic checks. ML/DL provides evaluated anomaly signals. Meta AI provides flexible reasoning and adaptive investigation. Validation and evidence provenance keep the combined system accountable.**
+**Rule-based verification provides deterministic checks. ML/DL provides evaluated anomaly signals. Groq AI provides flexible reasoning and adaptive investigation. Validation and evidence provenance keep the combined system accountable.**
 
 The resulting evidence and diagnosis are handed to Person 4, who remains responsible for determining the impact on training artifacts and carrying out validated recovery.
 
