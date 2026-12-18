@@ -18,9 +18,9 @@ class Settings:
             "SUPABASE_URL",
             os.getenv("DATABASE_URL", f"sqlite:///{self.project_root / 'artifacts.db'}"),
         )
-        self.meta_ai_api_key = os.getenv("MODEL_API_KEY")
-        self.meta_ai_base_url = os.getenv("META_API_BASE_URL")
-        self.meta_ai_model = os.getenv("META_DEFAULT_MODEL")
+        self.groq_api_key = os.getenv("GROQ_API_KEY")
+        self.groq_api_base_url = os.getenv("GROQ_API_BASE_URL")
+        self.groq_default_model = os.getenv("GROQ_DEFAULT_MODEL")
         self.log_level = os.getenv("LOG_LEVEL", "INFO")
         self.cors_origins = os.getenv("CORS_ORIGINS", "*").split(",") if os.getenv("CORS_ORIGINS") else ["*"]
 

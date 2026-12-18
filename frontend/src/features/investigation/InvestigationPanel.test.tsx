@@ -47,7 +47,7 @@ const DEMO_RESULT: InvestigationResult = {
   missing_evidence: ['No observation-checksum events are referenced.'],
   limitations: ['Sample data: produced by deterministic fixtures.'],
   provider: {
-    provider: 'meta_model_api',
+    provider: 'groq_model_api',
     model: null,
     prompt_version: null,
     schema_version: '1.0',
@@ -117,7 +117,7 @@ describe('InvestigationPanel', () => {
 
     expect(screen.getByText('Analysis details')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Analysis details/ }))
-    expect(screen.getByText('meta_model_api')).toBeInTheDocument()
+    expect(screen.getByText('groq_model_api')).toBeInTheDocument()
     expect(screen.getByText('not recorded')).toBeInTheDocument()
   })
 

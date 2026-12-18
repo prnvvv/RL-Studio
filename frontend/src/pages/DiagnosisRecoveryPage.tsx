@@ -217,7 +217,7 @@ function IncidentWorkspace({
 
       <Panel
         title="AI diagnosis and recovery plan"
-        description="Advisory analysis of this incident's recorded evidence, through the Meta Model API. Inferences are labelled as such."
+        description="Advisory analysis of this incident's recorded evidence, through the Groq Model API. Inferences are labelled as such."
       >
         <AiDiagnosisPanel incidentId={incidentId} onUseOption={useOption} />
       </Panel>

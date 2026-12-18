@@ -1,6 +1,6 @@
 /**
- * Voice service: uploads a WAV recording to the backend, which forwards it to Meta's hosted Muse Voice Transcribe
- * model. The browser never sees `MODEL_API_KEY` and never talks to Meta directly.
+ * Voice service: uploads a WAV recording to the backend, which forwards it to Groq's hosted voice transcribe
+ * model. The browser never sees `GROQ_API_KEY` and never talks to Groq directly.
  *
  * Binds `POST /api/v1/voice/transcribe` (`backend/api/routers/voice.py`). Resolves a `ServiceResult`; no transcript is
  * ever invented when the backend is unreachable or the model is unavailable.

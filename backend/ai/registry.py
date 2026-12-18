@@ -1,9 +1,9 @@
-"""Task-specific model registry for the Meta Model API.
+"""Task-specific model registry for the Groq Model API.
 
-Each task maps to exactly one Meta-hosted model; only that model is invoked for the task. Every model id comes from
-configuration (``AISettings``); none is hardcoded in business modules. A fallback exists only for the Muse Wonder
-(preview) reasoning tasks, must be modality-compatible, and is always reported when used.
-There is no other provider and local inference is never an option.
+Each task maps to exactly one Groq-hosted model; only that model is invoked for the task. Every model id comes from
+configuration (``AISettings``); none is hardcoded in business modules. A fallback exists only for certain reasoning
+tasks, must be modality-compatible, and is always reported when used. There is no other provider and local inference is
+never an option.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from .settings import AISettings
 
 
 class Provider(str, Enum):
-    META = "meta"
+    GROQ = "groq"
 
 
 class Modality(str, Enum):
@@ -37,25 +37,17 @@ class Task(str, Enum):
     TRANSCRIPTION = "voice_transcription"
 
 
-#: the capability each Meta model family supports; a task is rejected when its model's family cannot serve its modality
+#: the capability each Groq model family supports; a task is rejected when its model's family cannot serve its modality
 MODEL_FAMILIES: dict[str, frozenset[Modality]] = {
-    "muse-spark": frozenset({Modality.TEXT, Modality.VISION}),
-    "muse-wonder": frozenset({Modality.TEXT, Modality.VISION}),
-    "muse-voice-transcribe": frozenset({Modality.AUDIO}),
+    "llama": frozenset({Modality.TEXT, Modality.VISION}),
+    "llama-3.1-70b-versatile": frozenset({Modality.TEXT, Modality.VISION}),
+    "llama-3.3-70b-versatile": frozenset({Modality.TEXT, Modality.VISION}),
+    "gpt-oss": frozenset({Modality.TEXT}),
+    "qwen": frozenset({Modality.TEXT}),
+    "allam": frozenset({Modality.TEXT}),
+    "mixtral": frozenset({Modality.TEXT}),
     "sam": frozenset({Modality.SEGMENTATION}),
 }
-
-
-def model_family(model: str) -> str:
-    """'muse-spark-1.3' -> 'muse-spark', 'sam-3.1' -> 'sam' (the part before the version number)."""
-    parts = model.lower().split("-")
-    while parts and parts[-1][:1].isdigit():
-        parts.pop()
-    return "-".join(parts)
-
-
-def supports(model: str, modality: Modality) -> bool:
-    return modality in MODEL_FAMILIES.get(model_family(model), frozenset())
 
 
 @dataclass(frozen=True)
@@ -76,9 +68,48 @@ class TaskSpec:
     preview: bool = False
 
 
+def model_family(model: str) -> str:
+    """Map a model id to its family (e.g. 'openai/gpt-oss-120b' -> 'gpt-oss')."""
+    name = (model or "").lower().strip().split("/")[-1]
+    parts = name.split("-")
+    while parts and parts[-1][:1].isdigit():
+        parts.pop()
+    family = "-".join(parts)
+    return "gpt-oss" if family.startswith("gpt-oss") else family
+
+
+def supports(model: str, modality: Modality) -> bool:
+    # direct match first (e.g. full model id mapped)
+    lowered = model.lower().strip()
+    if lowered in MODEL_FAMILIES:
+        return modality in MODEL_FAMILIES[lowered]
+    return modality in MODEL_FAMILIES.get(model_family(model), frozenset())
+
+
+def _is_groq_model(model: str) -> bool:
+    """Check if a model name appears to be a Groq-hosted chat model."""
+    family = model_family(model)
+    return family in MODEL_FAMILIES and Modality.TEXT in MODEL_FAMILIES[family]
+
+
+def _is_muse_model(model: str) -> bool:
+    """Legacy helper kept for compatibility; no Muse models are configured."""
+    return False
+
+
+def _is_sam_model(model: str) -> bool:
+    """Check if a model name is a SAM segmentation model."""
+    return model_family(model) == "sam"
+
+
+def _is_muse_wonder(model: str) -> bool:
+    """Legacy helper kept for compatibility; no Wonder models are configured."""
+    return False
+
+
 def build_registry(s: AISettings) -> dict[Task, TaskSpec]:
     common = {"timeout_seconds": s.timeout_seconds, "max_retries": s.max_retries}
-    meta = Provider.META
+    groq = Provider.GROQ
 
     def capability(model: str, modality: Modality, flag: bool, flag_reason: str) -> tuple[bool, str]:
         if not flag:
@@ -90,36 +121,35 @@ def build_registry(s: AISettings) -> dict[Task, TaskSpec]:
         return True, ""
 
     def text(task: Task, model: str, schema: str, fallback: Task | None = None) -> TaskSpec:
-        wonder = model_family(model) == "muse-wonder"
-        ok, reason = capability(model, Modality.TEXT, s.enable_wonder or not wonder,
-                                "Muse Wonder (preview) is disabled by META_WONDER_ENABLED")
+        ok, reason = capability(model, Modality.TEXT, True, "")
         return TaskSpec(
-            task, meta, model, Modality.TEXT, enabled=ok, disabled_reason=reason, max_tokens=8192,
-            fallback=fallback if s.enable_fallback else None, output_schema=schema, preview=wonder, **common,
+            task, groq, model, Modality.TEXT, enabled=ok, disabled_reason=reason, max_tokens=8192,
+            fallback=fallback if s.enable_fallback else None, output_schema=schema, preview=False, **common,
         )
 
-    # Muse Spark: the standard model for interpretation, extraction and general assistance.
+    # Llama: the model for interpretation, extraction and general assistance.
     intent = text(Task.INTENT, s.intent_model, "IntentInterpretation")
     reqs = text(Task.REQUIREMENTS, s.requirements_model, "RequirementSet")
     general = text(Task.GENERAL, s.general_model, "")
-    # Muse Wonder: complex multi-step investigation and planning only. May fall back to Muse Spark when Wonder
-    # (a preview model) is unavailable to the account; the result then reports fallback_used and the model used.
+    # Investigation/recovery use the same Llama model (no separate preview model).
     invest = text(Task.INVESTIGATION, s.investigation_model, "InvestigationNotes", Task.INTENT)
     root = text(Task.ROOT_CAUSE, s.root_cause_model, "RootCauseAnalysis", Task.INTENT)
     recovery = text(Task.RECOVERY_PLANNING, s.recovery_planning_model, "RecoveryPlan", Task.INTENT)
 
-    ok, reason = capability(s.vision_model, Modality.VISION, s.enable_vision, "visual investigation disabled (META_VISION_ENABLED)")
-    vision = TaskSpec(Task.VISION, meta, s.vision_model, Modality.VISION, enabled=ok, disabled_reason=reason,
+    # Voice transcription is disabled (no Whisper/ASR model configured; Llama-only deployment).
+    voice = TaskSpec(
+        Task.TRANSCRIPTION, groq, s.default_model, Modality.AUDIO, enabled=False,
+        disabled_reason="voice transcription disabled (no audio model configured)", output_schema="Transcription", **common,
+    )
+
+    ok, reason = capability(s.vision_model, Modality.VISION, s.enable_vision, "visual investigation disabled (GROQ_VISION_ENABLED)")
+    vision = TaskSpec(Task.VISION, groq, s.vision_model, Modality.VISION, enabled=ok, disabled_reason=reason,
                       max_tokens=2048, output_schema="VisualObservations", **common)
 
     ok, reason = capability(s.segmentation_model, Modality.SEGMENTATION, s.enable_segmentation,
-                            "segmentation disabled (META_SEGMENTATION_ENABLED)")
-    segmentation = TaskSpec(Task.SEGMENTATION, meta, s.segmentation_model, Modality.SEGMENTATION, enabled=ok,
+                            "segmentation disabled (GROQ_SEGMENTATION_ENABLED)")
+    segmentation = TaskSpec(Task.SEGMENTATION, groq, s.segmentation_model, Modality.SEGMENTATION, enabled=ok,
                             disabled_reason=reason, output_schema="SegmentationMasks", **common)
-
-    ok, reason = capability(s.voice_model, Modality.AUDIO, s.enable_voice, "voice transcription disabled (META_VOICE_ENABLED)")
-    voice = TaskSpec(Task.TRANSCRIPTION, meta, s.voice_model, Modality.AUDIO, enabled=ok, disabled_reason=reason,
-                     output_schema="Transcription", **common)
 
     specs = {t.task: t for t in (intent, reqs, general, invest, root, recovery, vision, segmentation, voice)}
     return {k: _check_fallback(v, specs) for k, v in specs.items()}
