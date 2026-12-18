@@ -62,7 +62,7 @@ export const unsupportedSections: UnsupportedSection[] = [
   {
     label: 'Integrations',
     reason:
-      'Provider configuration (including the Meta AI provider) is backend-owned and is not exposed to the browser.',
+      'Provider configuration (including the Groq AI provider) is backend-owned and is not exposed to the browser.',
     owner: 'Person 3 — diagnosis provider configuration',
   },
 ]

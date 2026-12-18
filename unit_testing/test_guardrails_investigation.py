@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.verification.agent.verification_agent import run_verification
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 from unit_testing.conftest import make_evidence, make_payload
 
 
@@ -44,7 +44,7 @@ def _valid_payload(**overrides: Any) -> dict[str, Any]:
 
 
 def test_valid_offline_output_passes_guardrails_and_keeps_the_verdict() -> None:
-    client = OfflineMockMetaClient()
+    client = OfflineMockGroqClient()
 
     out = run_verification(
         make_payload(evidence=make_evidence()), model_client=client

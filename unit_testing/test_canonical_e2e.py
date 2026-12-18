@@ -3,7 +3,7 @@
 This is the acceptance test for Person 3's vertical slice.  It drives the real
 ``VerificationAgentController`` (the entry point an API layer would call) over
 the canonical warehouse reward-scaling evidence and injects the deterministic
-offline investigator, so the complete pipeline runs with **no live Meta Model
+offline investigator, so the complete pipeline runs with **no live Groq Model
 API request**.
 
 Only the external model boundary is substituted.  Every other stage is the
@@ -18,7 +18,7 @@ from typing import Any
 
 from backend.verification.agent.agent_controller import VerificationAgentController
 from backend.verification.input.input_adapter import adapt_input
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 from backend.verification.models import CheckStatus
 from backend.verification.storage.verification_store import InMemoryVerificationStore
 from unit_testing.conftest import DEVELOPER_INTENT, make_evidence
@@ -38,7 +38,7 @@ def _canonical_input() -> Any:
 
 def test_canonical_reward_scaling_pipeline_end_to_end() -> None:
     store = InMemoryVerificationStore()
-    client = OfflineMockMetaClient()
+    client = OfflineMockGroqClient()
     controller = VerificationAgentController(model_client=client, storage=store)
 
     result = controller.run_verification(_canonical_input())
@@ -91,7 +91,7 @@ def test_canonical_reward_scaling_pipeline_end_to_end() -> None:
 def test_canonical_scenario_can_be_reported_and_persisted() -> None:
     store = InMemoryVerificationStore()
     controller = VerificationAgentController(
-        model_client=OfflineMockMetaClient(), storage=store
+        model_client=OfflineMockGroqClient(), storage=store
     )
 
     result = controller.run_verification(_canonical_input())
@@ -99,7 +99,7 @@ def test_canonical_scenario_can_be_reported_and_persisted() -> None:
         result,
         diagnosis={"status": "completed", "provider": "offline_mock"},
         recommendations=["Re-run with the configured goal reward of 25 before recovery."],
-        limitations=["Offline deterministic investigator; no Meta Model API request was made."],
+        limitations=["Offline deterministic investigator; no Groq Model API request was made."],
     )
 
     assert report.summary

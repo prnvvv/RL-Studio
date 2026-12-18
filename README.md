@@ -14,7 +14,7 @@
 
 Self-Healing RL Studio is a full-stack reinforcement learning platform for training agents, verifying that behavior matches developer intent, diagnosing faults, and planning validated recovery.
 
-It combines a FastAPI backend with a React / Vite frontend. Training runs in environments such as the warehouse environment, with PPO, TD3, and SB3 Contrib. Verification converts intent into explicit requirements, runs deterministic checks and anomaly detection, and builds traceable evidence packages. Diagnosis investigates incidents with Meta AI and produces structured findings. Provenance, evaluation, and recovery stages track artifacts, assess impact, and recommend or execute controlled recovery.
+It combines a FastAPI backend with a React / Vite frontend. Training runs in environments such as the warehouse environment, with PPO, TD3, and SB3 Contrib. Verification converts intent into explicit requirements, runs deterministic checks and anomaly detection, and builds traceable evidence packages. Diagnosis investigates incidents with Groq AI and produces structured findings. Provenance, evaluation, and recovery stages track artifacts, assess impact, and recommend or execute controlled recovery.
 
 Exposure is not proof of causal damage, and recovery execution is not recovery success — the system preserves that distinction throughout.
 
@@ -31,10 +31,10 @@ Note: Live training won't be available in the deployment because of resource con
 - **Environments:** Warehouse environment with fingerprints, configuration management, and extensible environment interfaces.
 - **Intent and requirements:** Natural-language intent parsing into structured, traceable verification requirements with source attribution.
 - **Verification:** Deterministic rule-based checks, workflow planning, execution analysis, and ML/DL anomaly detection with strict `PASS` / `FAIL` / `UNKNOWN` / `BLOCKED` / `ERROR` statuses.
-- **Diagnosis:** Incident detection and classification, evidence construction and validation, bounded Meta AI investigation, and validated diagnosis reports.
+- **Diagnosis:** Incident detection and classification, evidence construction and validation, bounded Groq AI investigation, and validated diagnosis reports.
 - **Recovery and evaluation:** Allow-listed recovery planning and execution, artifact impact analysis, and evidence-based evaluation.
 - **Provenance:** Auditable artifact provenance, incident sink integration, and persistent, versioned records across verification, diagnosis, and recovery.
-- **AI assistant:** Project-scoped assistant, voice transcription, vision, and segmentation via the Meta Model API, and an advisory investigation workflow.
+- **AI assistant:** Project-scoped assistant via the Groq Model API and an advisory investigation workflow; voice transcription is disabled.
 - **Projects and monitoring:** Multi-project workspace, runs monitoring, reports, and diagnosis / recovery dashboards in the frontend.
 - **Fault injection:** Controlled fault injection, including a seeded reward-scaling demo fault for end-to-end validation.
 
@@ -59,7 +59,7 @@ Note: Live training won't be available in the deployment because of resource con
 
 **Runtime**
 
-- A Meta Model API key for AI features (`MODAL_API_KEY`)
+- A Groq API key for AI features (`GROQ_API_KEY`)
 - SQLite by default; `DATABASE_URL` or `SUPABASE_URL` for other databases
 
 ## Getting Started / Setup Instructions
@@ -91,10 +91,10 @@ Note: Live training won't be available in the deployment because of resource con
 
    ```bash
    cp .env.example backend/.env
-   # Fill in at minimum MODAL_API_KEY in backend/.env
+   # Fill in at minimum GROQ_API_KEY in backend/.env
    ```
 
-   Copy `.env.example` to `.env` for project-level configuration. Never put secrets in frontend code or `VITE_*` variables. Runtime AI inference uses the Meta Model API only.
+   Copy `.env.example` to `.env` for project-level configuration. Never put secrets in frontend code or `VITE_*` variables. Runtime AI inference uses the Groq Model API only.
 
    Database migrations, if needed:
 
@@ -131,7 +131,7 @@ RL-Studio/
 ├── backend/
 │   ├── main.py                 # Entrypoint
 │   ├── api/                    # FastAPI app and routers
-│   ├── ai/                     # Meta Model API adapter and registry
+│   ├── ai/                     # Groq Model API adapter and registry
 │   ├── environments/           # Warehouse env, config, fingerprints
 │   ├── training/               # PPO training and callbacks
 │   ├── studio/                 # Studio session, catalog, manager, controls

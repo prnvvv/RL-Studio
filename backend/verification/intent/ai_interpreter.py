@@ -9,7 +9,7 @@ The output is only a *proposal*. ``requirement_validation`` and the user's expli
 what becomes a requirement, and the deterministic engine decides every verdict. A model failure never
 yields a requirement or a verdict; the optional deterministic fallback is labeled as such.
 
-Model attribution (see ``backend/ai/registry.py``): both stages use Meta's Muse Spark through the shared
+Model attribution (see ``backend/ai/registry.py``): both stages use the configured Groq chat model through the shared
 ``AIService``. This module never names a model or provider itself; the registry and configuration do.
 """
 

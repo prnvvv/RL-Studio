@@ -62,7 +62,6 @@ class AISettings:
     enable_vision: bool
     enable_voice: bool
     enable_segmentation: bool
-    enable_wonder: bool
     timeout_seconds: float
     max_retries: int
     retry_backoff_seconds: float
@@ -107,7 +106,6 @@ class AISettings:
             enable_vision=_bool(e.get("GROQ_VISION_ENABLED"), True),
             enable_voice=False,
             enable_segmentation=_bool(e.get("GROQ_SEGMENTATION_ENABLED"), True),
-            enable_wonder=_bool(e.get("GROQ_WONDER_ENABLED"), False),
             timeout_seconds=max(1.0, _float(e.get("GROQ_API_TIMEOUT_SECONDS"), 90.0)),
             max_retries=max(0, _int(e.get("GROQ_API_MAX_RETRIES"), 2)),
             retry_backoff_seconds=max(0.0, _float(e.get("GROQ_API_RETRY_BACKOFF_SECONDS"), 1.0)),

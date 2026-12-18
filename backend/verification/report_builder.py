@@ -57,7 +57,7 @@ def build_report(
         status = diagnosis.get("status")
         if status and status != "completed":
             report_limitations.append(
-                f"Meta AI investigation status: {status}; no advisory analysis is included."
+                f"Groq AI investigation status: {status}; no advisory analysis is included."
             )
         elif status == "completed":
             result_payload = diagnosis.get("result")

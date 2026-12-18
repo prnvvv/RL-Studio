@@ -21,8 +21,8 @@ describe('transcribeRecording', () => {
         JSON.stringify({
           text: ' the reward should exceed 200 ',
           duration_seconds: 2.5,
-          model: 'muse-voice-transcribe-1.0',
-          provider: 'meta',
+          model: 'openai/gpt-oss-120b',
+          provider: 'groq',
         }),
         { status: 200 },
       ),
@@ -33,8 +33,8 @@ describe('transcribeRecording', () => {
       data: {
         text: 'the reward should exceed 200',
         duration_seconds: 2.5,
-        model: 'muse-voice-transcribe-1.0',
-        provider: 'meta',
+        model: 'openai/gpt-oss-120b',
+        provider: 'groq',
       },
     })
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
