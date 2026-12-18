@@ -3,8 +3,8 @@
 Real:   project defaults, a real Stable-Baselines3 CartPole training run, its persisted metrics and checkpoints,
         real policy rollouts for evaluation, requirement validation, the deterministic verification engine, the
         Person 4 incident / recovery / evaluation records, SQLite persistence, project isolation.
-Mocked: ONLY the hosted-model HTTP transport (``httpx.MockTransport``). The Meta replies are scripted, so these
-        tests prove the wiring and safety rules, not that a live Meta call works or that any account can use a model.
+Mocked: ONLY the hosted-model HTTP transport (``httpx.MockTransport``). The Groq replies are scripted, so these
+        tests prove the wiring and safety rules, not that a live Groq call works or that any account can use a model.
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ def _wait(client: TestClient, pid: str, sid: str) -> dict[str, Any]:
     raise AssertionError(f"training never finished: {snap}")
 
 
-class Meta:
-    """Scripted Meta transport for the assistant and the advisory diagnosis; records every request."""
+class Groq:
+    """Scripted Groq transport for the assistant and the advisory diagnosis; records every request."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
@@ -78,7 +78,7 @@ class Meta:
     def __call__(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.calls.append(body)
-        system = body["input"][0]["content"]
+        system = body["messages"][0]["content"]
         if "RL Studio assistant" in system:
             text = self.chat_reply
         elif "recommend recovery options" in system:
@@ -157,11 +157,11 @@ def test_4_evaluation_is_isolated_between_projects(client: TestClient) -> None:
 
 def test_5_general_assistant_answers_with_no_incident_and_uses_persisted_context(client: TestClient) -> None:
     pid, run = STATE["pid"], STATE["run"]
-    meta = Meta()
-    client.app.state.ai_service = make_ai(meta)  # type: ignore[attr-defined]
+    groq = Groq()
+    client.app.state.ai_service = make_ai(groq)  # type: ignore[attr-defined]
     bare = client.post(f"{V}/assistant/chat", json={"message": "What does PPO clip range do?"})
     assert bare.status_code == 200, bare.text  # no project, no run, no incident: still answered
-    assert bare.json()["reply"] == meta.chat_reply and bare.json()["mode"] == "general"
+    assert bare.json()["reply"] == groq.chat_reply and bare.json()["mode"] == "general"
     assert any("no project is selected" in m for m in bare.json()["context"]["not_available"])
     history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}]
     scoped = client.post(
@@ -169,13 +169,13 @@ def test_5_general_assistant_answers_with_no_incident_and_uses_persisted_context
     )
     assert scoped.status_code == 200, scoped.text
     assert scoped.json()["context"]["run_id"] == run and scoped.json()["context"]["incident_id"] is None
-    sent = meta.calls[-1]["input"]
+    sent = groq.calls[-1]["messages"]
     prefix = "platform_context: "
     ctx = json.loads(next(m["content"] for m in sent if m["content"].startswith(prefix))[len(prefix):])
     assert ctx["run"]["run_id"] == run and ctx["run"]["algorithm"] == "PPO" and ctx["project"]["project_id"] == pid
     assert ctx["evaluations"] and ctx["evaluations"][0]["summary"]["valid_episode_count"] == 4
     assert [m["role"] for m in sent][-3:] == ["user", "assistant", "user"]  # the conversation is carried
-    assert SECRET not in json.dumps(meta.calls) + scoped.text  # the key never reaches the model or the client
+    assert SECRET not in json.dumps(groq.calls) + scoped.text  # the key never reaches the model or the client
     other = client.post(P, json={"name": "Isolated"}).json()["project_id"]
     assert client.post(f"{V}/assistant/chat", json={"message": "x", "run_id": run}, headers=h(other)).status_code == 404
 
@@ -234,8 +234,8 @@ def test_7_a_strict_confirmed_requirement_fails_deterministically_and_opens_one_
 
 def test_8_incident_diagnosis_is_grounded_and_recovery_options_never_execute(client: TestClient) -> None:
     pid, _run, inc = STATE["pid"], STATE["run"], STATE["incident"]
-    meta = Meta()
-    meta.root_cause = {
+    groq = Groq()
+    groq.root_cause = {
         "summary": "The requirement threshold is far above what a 2000-step run reaches.",
         "observed_facts": [{"statement": "The requirement failed deterministically.",
                             "evidence_ids": [f"incident:{inc}"]}],
@@ -244,7 +244,7 @@ def test_8_incident_diagnosis_is_grounded_and_recovery_options_never_execute(cli
                         "uncertainty": "no longer training run to compare"}],
         "missing_evidence": [], "recommended_investigation": ["train longer"], "limitations": [],
     }
-    client.app.state.ai_service = make_ai(meta)  # type: ignore[attr-defined]
+    client.app.state.ai_service = make_ai(groq)  # type: ignore[attr-defined]
     r = client.post(f"{V}/incidents/{inc}/investigations", headers=h(pid))
     assert r.status_code == 201, r.text
     record = r.json()
@@ -254,7 +254,7 @@ def test_8_incident_diagnosis_is_grounded_and_recovery_options_never_execute(cli
     assert "invented:ref" not in hyp["supporting_evidence_ids"]  # a reference that does not exist is removed
     assert hyp["confidence"] < 0.9  # confidence is capped deterministically
     # the incident-scoped assistant answers about THIS incident, from its evidence, and cites only real references
-    meta.chat_reply = f"The evidence index lists incident:{inc}."
+    groq.chat_reply = f"The evidence index lists incident:{inc}."
     chat = client.post(f"{V}/assistant/chat", json={"message": "Why did this fail?", "incident_id": inc}, headers=h(pid))
     assert chat.status_code == 200, chat.text
     assert chat.json()["mode"] == "incident" and chat.json()["context"]["incident_id"] == inc
@@ -269,13 +269,13 @@ def test_9_recovery_is_recommended_then_executed_only_with_authorization_and_is_
     items = arts["artifacts"] if isinstance(arts, dict) else arts
     checkpoints = [a for a in items if a["artifact_type"] == "checkpoint"]
     target = checkpoints[0]
-    meta = Meta()
-    meta.recovery = {
+    groq = Groq()
+    groq.recovery = {
         "summary": "Evaluate the saved policy again from a recorded checkpoint.",
         "options": [{"action": "restore_checkpoint", "reason": "known-good policy", "target_checkpoint_id": target["checkpoint_id"],
                      "supporting_evidence_ids": [f"incident:{inc}"], "requires_user_authorization": False}],
     }
-    client.app.state.ai_service = make_ai(meta)  # type: ignore[attr-defined]
+    client.app.state.ai_service = make_ai(groq)  # type: ignore[attr-defined]
     rec = client.post(f"{V}/incidents/{inc}/recovery-recommendations", headers=h(pid))
     assert rec.status_code == 201, rec.text
     option = rec.json()["result"]["options"][0]

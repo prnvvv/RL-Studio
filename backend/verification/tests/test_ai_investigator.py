@@ -1,8 +1,8 @@
-"""The verification workflow's advisory diagnosis runs on the shared Meta AI service (Muse Wonder).
+"""The verification workflow's advisory diagnosis runs on the shared Groq AI service.
 
-MOCKED Meta transport only (no live call). The real verification workflow, controller, guardrails, parser,
-``AIService`` and Meta client run; they prove the adapter replaced the old provider transport without moving the
-deterministic verdict. They say nothing about live Meta availability.
+MOCKED Groq transport only (no live call). The real verification workflow, controller, guardrails, parser,
+``AIService`` and Groq client run; they prove the adapter replaced the old provider transport without moving the
+deterministic verdict. They say nothing about live Groq availability.
 """
 
 from __future__ import annotations
@@ -21,7 +21,6 @@ from backend.ai.service import AIService
 from backend.ai.settings import AISettings
 from backend.api.app import create_app
 from backend.database.config import DatabaseConfig
-from backend.verification.exceptions import MetaAIProviderError
 from backend.verification.llm.ai_investigator import AIServiceInvestigator
 from backend.verification.tests.phase3_support import SECRET, make_ai, responses_ok
 from unit_testing.conftest import make_evidence, make_payload
@@ -50,9 +49,9 @@ class Provider:
 def test_adapter_calls_the_investigation_task_and_stamps_trusted_metadata():
     provider = Provider()
     out = AIServiceInvestigator(make_ai(provider)).investigate({"prompt": "evidence...", "prompt_version": "v1"})
-    assert provider.calls[0]["model"] == "muse-wonder-1.0"
-    assert provider.calls[0]["input"][0]["role"] == "developer" and "untrusted DATA" in provider.calls[0]["input"][0]["content"]
-    assert out["_metadata"]["provider"] == "meta" and out["_metadata"]["model"] == "muse-wonder-1.0"
+    assert provider.calls[0]["model"] == "openai/gpt-oss-120b"
+    assert provider.calls[0]["messages"][0]["role"] == "system" and "untrusted DATA" in provider.calls[0]["messages"][0]["content"]
+    assert out["_metadata"]["provider"] == "groq" and out["_metadata"]["model"] == "openai/gpt-oss-120b"
     assert out["_metadata"]["prompt_version"] == "v1" and out["_metadata"]["request_id"]
     assert out["summary"].startswith("The recorded reward")
 
@@ -60,7 +59,7 @@ def test_adapter_calls_the_investigation_task_and_stamps_trusted_metadata():
 @pytest.mark.parametrize("request_", [None, {}, {"prompt": "  "}, {"prompt": 3}])
 def test_adapter_rejects_an_unusable_request_without_a_model_call(request_):
     provider = Provider()
-    with pytest.raises(MetaAIProviderError):
+    with pytest.raises((TypeError, ValueError)):
         AIServiceInvestigator(make_ai(provider)).investigate(request_)  # type: ignore[arg-type]
     assert not provider.calls
 
@@ -80,12 +79,12 @@ def client():
         c.__exit__(None, None, None)
 
 
-def test_verify_route_diagnosis_uses_meta_and_never_changes_the_verdict(client):
+def test_verify_route_diagnosis_uses_groq_and_never_changes_the_verdict(client):
     provider = Provider()
     client.app.state.ai_service = make_ai(provider)
     body = client.post("/api/v1/verification/verify", json=make_payload(evidence=make_evidence())).json()
     assert body["overall_status"] == "fail"  # deterministic; the model's "pass" is ignored
-    assert body["diagnosis"]["provider"] == "meta" and body["diagnosis"]["model"] == "muse-wonder-1.0"
+    assert body["diagnosis"]["provider"] == "groq" and body["diagnosis"]["model"] == "openai/gpt-oss-120b"
     assert body["diagnosis"]["status"] in {"completed", "completed_with_warnings"} and len(provider.calls) == 1
     assert SECRET not in json.dumps(body)
 
@@ -103,8 +102,8 @@ def test_provider_failure_downgrades_only_the_advisory_diagnosis(client):
     assert body["overall_status"] == "fail" and body["diagnosis"]["status"] == "unavailable"
 
 
-def test_status_reports_meta_and_no_other_provider(client):
+def test_status_reports_groq_and_no_other_provider(client):
     client.app.state.ai_service = make_ai(Provider())
     # the status route reads the process-wide service; the keyless default must report 'unavailable', never a vendor
     body = client.get("/api/v1/verification/status").json()
-    assert body["provider"] in {"meta", "unavailable"} and "grok" not in json.dumps(body).lower()
+    assert body["provider"] in {"groq", "unavailable"} and "grok" not in json.dumps(body).lower()

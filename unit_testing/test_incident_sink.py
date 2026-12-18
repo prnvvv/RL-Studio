@@ -28,12 +28,12 @@ from backend.verification.incidents.sink import (
     build_registration,
 )
 from backend.verification.input.input_adapter import adapt_input
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 from unit_testing.conftest import DEVELOPER_INTENT, make_evidence
 
 
 def _canonical_output() -> dict:
-    controller = VerificationAgentController(model_client=OfflineMockMetaClient())
+    controller = VerificationAgentController(model_client=OfflineMockGroqClient())
     return controller.run_verification_output(
         adapt_input(
             {

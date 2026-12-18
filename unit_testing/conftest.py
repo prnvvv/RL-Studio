@@ -1,7 +1,7 @@
 """Shared fixtures for the Person 3 verification test suite.
 
-These tests are strictly offline.  No request may leave the process: the Meta
-Model API boundary is either the deterministic ``OfflineMockMetaClient`` or an
+These tests are strictly offline.  No request may leave the process: the Groq
+Model API boundary is either the deterministic ``OfflineMockGroqClient`` or an
 ``httpx.MockTransport``.  Nothing here reads real credentials.
 """
 
@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 
 #: Reward-scaling fault: the developer expects 25, the faulty environment pays 5.
 DEVELOPER_INTENT = (
@@ -80,8 +80,8 @@ def make_payload(
 
 
 @pytest.fixture()
-def offline_client() -> OfflineMockMetaClient:
-    return OfflineMockMetaClient()
+def offline_client() -> OfflineMockGroqClient:
+    return OfflineMockGroqClient()
 
 
 @pytest.fixture()

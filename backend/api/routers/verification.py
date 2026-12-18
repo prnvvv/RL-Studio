@@ -5,7 +5,7 @@ The route is a thin adapter: it validates the request, invokes the real
 workflow), and returns the serialised output.  No verification logic is
 duplicated here.
 
-The deterministic verdict never depends on a model.  When Meta Model API
+The deterministic verdict never depends on a model.  When the Groq Model API
 credentials are configured the controller uses the real provider; otherwise it
 runs with no provider and the diagnosis is reported as not requested or
 unavailable.  Tests inject an offline investigator through
@@ -69,7 +69,7 @@ def _model_client(request: Request) -> Any | None:
         return override
     try:
         ai = getattr(request.app.state, "ai_service", None) or get_ai_service()
-        # Advisory diagnosis uses the shared hosted AI layer (Meta Model API; Muse Wonder for investigation).
+        # Advisory diagnosis uses the shared hosted AI layer (Groq Model API; configured task model).
         return AIServiceInvestigator(ai) if ai.client.configured else None
     except Exception:  # noqa: BLE001 - the advisory provider is optional; deterministic verification stands
         logger.warning("The hosted AI service is unavailable; diagnosis is not requested")
@@ -94,10 +94,10 @@ def verification_status() -> dict[str, Any]:
         "hosted_ai": hosted_ai,
         "status": "ready",
         "deterministic_verification": True,
-        "meta_ai_provider": "configured" if (hosted_ai and hosted_ai["config"]["api_key_configured"]) else "unavailable",
-        "provider": "meta" if (hosted_ai and hosted_ai["config"]["api_key_configured"]) else "unavailable",
+        "groq_ai_provider": "configured" if (hosted_ai and hosted_ai["config"]["api_key_configured"]) else "unavailable",
+        "provider": "groq" if (hosted_ai and hosted_ai["config"]["api_key_configured"]) else "unavailable",
         "note": (
-            "Deterministic verification works with the Meta Model API "
+            "Deterministic verification works with the Groq Model API "
             "unavailable. A missing provider is reported, never simulated."
         ),
     }

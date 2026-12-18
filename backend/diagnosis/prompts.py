@@ -1,4 +1,4 @@
-"""Prompts for the Muse Wonder investigation and recovery-planning stages (versioned)."""
+"""Prompts for the Groq investigation and recovery-planning stages (versioned)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Deterministic offline investigator used instead of a live Meta model.
+"""Deterministic offline investigator used instead of a live Groq model.
 
 This module exists so that the *real* LangGraph workflow, the real result
 validator and the real report builder can be exercised end to end without
@@ -7,7 +7,7 @@ credentials, without network access, and without spending credits.
 It is an explicit offline stub:
 
 * ``provider`` is ``"offline_mock"`` and ``live_request`` is ``False`` in its
-  metadata, so no caller can mistake its output for a Meta Model API response.
+  metadata, so no caller can mistake its output for a Groq Model API response.
 * ``root_cause_status`` is always ``"unresolved"`` and ``confidence`` is always
   ``None``: the stub never invents a confirmed cause or a calibrated score.
 * Every fact, hypothesis and recommendation is derived from the supplied
@@ -53,8 +53,8 @@ def _status_of(result: dict[str, Any]) -> str:
     return status if isinstance(status, str) else "unknown"
 
 
-class OfflineMockMetaClient:
-    """Deterministic, offline implementation of ``MetaAIProvider.investigate``.
+class OfflineMockGroqClient:
+    """Deterministic, offline implementation of ``GroqAIProvider.investigate``.
 
     Args:
         provider_name: Override for the reported provider label (default
@@ -247,7 +247,7 @@ class OfflineMockMetaClient:
 
         limitations = [
             (
-                "Offline deterministic investigator: no Meta Model API request was made, "
+                "Offline deterministic investigator: no Groq Model API request was made, "
                 "so this text is not a model response."
             ),
             (
@@ -320,7 +320,7 @@ class OfflineMockMetaClient:
             "root_cause_status": "unresolved",
             "recommended_tests": [],
             "limitations": [
-                "Offline deterministic stub; no Meta Model API request was made."
+                "Offline deterministic stub; no Groq Model API request was made."
             ],
             "_metadata": {
                 "provider": self.provider,
@@ -349,14 +349,14 @@ class OfflineMockMetaClient:
 
 
 #: Convenience factory so callers do not need to import the class.
-def build_offline_client(provider_name: str = PROVIDER_NAME) -> OfflineMockMetaClient:
+def build_offline_client(provider_name: str = PROVIDER_NAME) -> OfflineMockGroqClient:
     """Return a new offline client."""
-    return OfflineMockMetaClient(provider_name=provider_name)
+    return OfflineMockGroqClient(provider_name=provider_name)
 
 
 __all__ = [
     "MODEL_NAME",
     "PROVIDER_NAME",
-    "OfflineMockMetaClient",
+    "OfflineMockGroqClient",
     "build_offline_client",
 ]

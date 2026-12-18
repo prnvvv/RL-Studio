@@ -16,7 +16,7 @@ from backend.verification.agent.verification_agent import run_verification
 from backend.verification.llm.mock_client import (
     MODEL_NAME,
     PROVIDER_NAME,
-    OfflineMockMetaClient,
+    OfflineMockGroqClient,
 )
 from backend.verification.models import (
     RequirementSource,
@@ -70,7 +70,7 @@ class _FailingClient:
 def test_offline_mock_completes_without_any_live_request(
     payload: dict[str, Any],
 ) -> None:
-    client = OfflineMockMetaClient()
+    client = OfflineMockGroqClient()
 
     out = run_verification(payload, model_client=client)
 
@@ -86,7 +86,7 @@ def test_offline_mock_completes_without_any_live_request(
 
 
 def test_offline_mock_reports_missing_evidence_honestly() -> None:
-    client = OfflineMockMetaClient()
+    client = OfflineMockGroqClient()
     payload = make_payload(evidence=None)
 
     out = run_verification(payload, model_client=client)

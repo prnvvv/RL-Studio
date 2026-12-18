@@ -6,9 +6,9 @@ from __future__ import annotations
 # ---------------------------------------------------------------------------
 from .exceptions import (
     EvidenceUnavailableError,
+    GroqAIProviderError,
     InputValidationError,
     IntentInterpretationError,
-    MetaAIProviderError,
     PersistenceError,
     PlanningError,
     UnsupportedCapabilityError,
@@ -24,8 +24,8 @@ from .exceptions import (
 from .interfaces import (
     AnomalyDetector,
     EvidenceProvider,
+    GroqAIProvider,
     IntentInterpretation,
-    MetaAIProvider,
     PlanningFailure,
     VerificationService,
     VerificationStorage,
@@ -78,7 +78,7 @@ __all__ = [
     "RequirementType",
     "AnomalyType",
     # Interfaces
-    "MetaAIProvider",
+    "GroqAIProvider",
     "IntentInterpretation",
     "WorkflowPlanner",
     "VerificationTool",
@@ -97,7 +97,7 @@ __all__ = [
     "UnsupportedCapabilityError",
     "EvidenceUnavailableError",
     "VerificationExecutionError",
-    "MetaAIProviderError",
+    "GroqAIProviderError",
     "PersistenceError",
 ]
 

@@ -2,7 +2,7 @@
 
 This module is the single place that turns the developer-supplied
 ``execution_evidence`` dictionary into typed, validated values that the
-deterministic checkers and the (optional) Meta AI investigator consume.
+deterministic checkers and the (optional) Groq AI investigator consume.
 
 Rules enforced here:
 
@@ -369,7 +369,7 @@ def build_investigation_bundle(
     max_events: int = DEFAULT_MAX_EVENTS,
     max_metrics: int = DEFAULT_MAX_METRICS,
 ) -> dict[str, Any]:
-    """Build a bounded, redacted evidence bundle for the Meta AI investigator.
+    """Build a bounded, redacted evidence bundle for the Groq AI investigator.
 
     Only facts that were actually supplied are included; missing evidence is
     reported explicitly in ``missing_evidence`` instead of being invented.

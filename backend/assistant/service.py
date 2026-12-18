@@ -1,6 +1,6 @@
 """The assistant: a general RL helper that is never gated on an incident, plus an incident-scoped investigator chat.
 
-Both modes call the shared ``AIService`` (Meta Model API) and nothing else. The context given to the model is built only
+Both modes call the shared ``AIService`` (Groq Model API) and nothing else. The context given to the model is built only
 from persisted records and is bounded; what was (and was not) available is returned to the caller so the answer can be
 checked against it. The assistant decides nothing: verdicts, incidents and recoveries stay with their own services.
 """
@@ -167,7 +167,7 @@ class AssistantService:
         except AIUnsupportedTaskError as exc:
             if not incident_mode:
                 raise
-            # Muse Wonder is a preview model that may be switched off for this account: say so, answer with Spark.
+            # The configured model may be unavailable to this account: say so without inventing an answer.
             note = f"The investigation model is unavailable ({exc}); this answer came from the standard model."
             task = Task.GENERAL
             result = self.ai.run_text(task, messages)

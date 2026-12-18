@@ -7,7 +7,7 @@ verification:
 
 Design rules (see ``backend/AGENTS.md``):
 
-* Deterministic checks decide the verdict.  The optional Meta AI investigation
+* Deterministic checks decide the verdict.  The optional Groq AI investigation
   is advisory and cannot change ``overall_status``.
 * No fabricated evidence: every value handed to a checker comes from the
   caller's ``execution_evidence`` or from the parsed developer intent.
@@ -579,12 +579,12 @@ def node_aggregate(state: VerificationState) -> VerificationState:
 
 
 def node_investigate(state: VerificationState) -> VerificationState:
-    """Run the advisory Meta AI investigation, if a provider is injected."""
+    """Run the advisory Groq AI investigation, if a provider is injected."""
     if state.model_client is None:
         state.diagnosis = {
             "status": "unavailable",
             "provider": None,
-            "reason": "No Meta AI provider is configured; deterministic verification stands.",
+            "reason": "No Groq AI provider is configured; deterministic verification stands.",
         }
         state.step = "complete"
         return state
@@ -695,7 +695,7 @@ def node_investigate(state: VerificationState) -> VerificationState:
             "guardrail_violations": violation_payload,
         }
     except Exception as exc:  # noqa: BLE001 - provider boundary: never crash verification
-        logger.warning("Meta AI investigation failed: %s", type(exc).__name__)
+        logger.warning("Groq AI investigation failed: %s", type(exc).__name__)
         state.diagnosis = {
             "status": "unavailable",
             "provider": None,
@@ -715,7 +715,7 @@ def node_complete(state: VerificationState) -> VerificationState:
             diagnosis = {
                 "status": "unavailable",
                 "provider": None,
-                "reason": "No Meta AI provider is configured; deterministic verification stands.",
+                "reason": "No Groq AI provider is configured; deterministic verification stands.",
             }
         else:
             diagnosis = {"status": "not_requested"}
@@ -818,7 +818,7 @@ def run_verification_state(
     """Run the workflow and return the full terminal state.
 
     ``model_client`` is an injected object implementing
-    ``MetaAIProvider.investigate(request)``.  When it is ``None`` no model call
+    ``GroqAIProvider.investigate(request)``.  When it is ``None`` no model call
     of any kind is attempted.
     """
     app = build_graph()

@@ -5,7 +5,7 @@ same service calls:
 
 * ``RL_STUDIO_AUTO_EVALUATE=true``    - when a training run *completes*, evaluate its latest saved policy (no AI, no credits).
 * ``RL_STUDIO_AUTO_INVESTIGATE=true`` - when a verification handoff records an incident, request the advisory investigation
-  (consumes Meta credits; a missing or failing provider is logged and never affects the incident).
+  (consumes Groq credits; a missing or failing provider is logged and never affects the incident).
 
 Work runs on a daemon thread so it can never slow or block training or the verification handoff, and every failure is
 logged and swallowed: an automation problem must not change a recorded run, verification or incident.

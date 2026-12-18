@@ -1,7 +1,7 @@
 """Incident diagnosis, root-cause investigation and recovery recommendation (advisory).
 
 One service over the existing subsystems: the persisted incident and provenance records, the Phase 3 verification
-store, and the shared hosted ``AIService`` (Muse Wonder for these reasoning tasks). It adds no second AI client, no
+store, and the shared hosted ``AIService`` (the configured Groq model for these reasoning tasks). It adds no second AI client, no
 second incident model and no recovery executor. Recommendations never execute anything: recovery still goes through
 the existing assessment -> approval -> execution contracts in ``backend/recovery``.
 """
@@ -59,7 +59,7 @@ class DiagnosisService:
         return record
 
     def investigate(self, incident_id: str, *, force: bool = False) -> dict[str, Any]:
-        """Evidence-grounded root-cause investigation of a persisted incident (Muse Wonder)."""
+        """Evidence-grounded root-cause investigation of a persisted incident (Groq)."""
         return self._run(incident_id, KIND_ROOT_CAUSE, force)
 
     def recommend_recovery(self, incident_id: str, *, force: bool = False) -> dict[str, Any]:

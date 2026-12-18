@@ -1,14 +1,13 @@
 """Offline tests for the Groq Model API integration.
 
 Mocked: only the HTTP transport (``httpx.MockTransport``) answers for api.groq.com. The real ``AIService``, registry,
-``GroqClient`` (Groq SDK), retry/fallback logic and the official ``meta-sam-parser`` all run. Nothing here proves
+``GroqClient`` (Groq SDK) and retry/fallback logic all run. Nothing here proves
 that a live Groq call works, that the key is valid, or that the account can use any model: see
 ``test_live_groq_ai.py`` for the opt-in tests that make real (credit-consuming) calls.
 """
 
 from __future__ import annotations
 
-import base64
 import io
 import json
 import struct
@@ -35,7 +34,13 @@ from backend.ai.errors import (
     AIUnsupportedTaskError,
 )
 from backend.ai.registry import Modality, Provider, Task, build_registry
-from backend.ai.service import AIService, extract_json, get_ai_service, validate_audio
+from backend.ai.service import (
+    AIService,
+    extract_json,
+    get_ai_service,
+    validate_audio,
+    validate_image,
+)
 from backend.ai.settings import AISettings
 from backend.api.routers import voice
 
@@ -72,12 +77,11 @@ def service(handler, **env) -> AIService:
     return svc
 
 
-def responses_ok(text: str, model: str = "llama-3.1-70b-versatile", rid: str = "resp_1") -> httpx.Response:
+def responses_ok(text: str, model: str = "openai/gpt-oss-120b", rid: str = "chatcmpl_1") -> httpx.Response:
     return httpx.Response(200, json={
-        "id": rid, "object": "response", "created_at": 0, "model": model, "status": "completed",
-        "output": [{"type": "message", "id": "m", "role": "assistant", "status": "completed",
-                    "content": [{"type": "output_text", "text": text, "annotations": []}]}],
-        "usage": {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2},
+        "id": rid, "object": "chat.completion", "created": 0, "model": model,
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
     })
 
 
@@ -93,58 +97,56 @@ MSG = [{"role": "user", "content": "hi"}]
 
 def test_default_registry_matches_required_models():
     reg = build_registry(settings())
-    for task in (Task.INTENT, Task.REQUIREMENTS, Task.GENERAL, Task.VISION):
-        assert reg[task].model == "llama-3.1-70b-versatile"
-    for task in (Task.ROOT_CAUSE, Task.INVESTIGATION, Task.RECOVERY_PLANNING):
-        assert reg[task].model == "llama-3.1-70b-versatile" and reg[task].preview
-    assert reg[Task.TRANSCRIPTION].model == "whisper-large-v3-turbo"
-    assert reg[Task.SEGMENTATION].model == "llama-3.1-70b-versatile"
-    assert all(s.provider is Provider.GROQ and s.enabled for s in reg.values())
+    assert {t: s.model for t, s in reg.items()} == {t: "openai/gpt-oss-120b" for t in Task}
+    assert all(s.provider is Provider.GROQ for s in reg.values())
+    assert all(reg[t].enabled for t in (Task.INTENT, Task.REQUIREMENTS, Task.GENERAL, Task.ROOT_CAUSE,
+                                        Task.INVESTIGATION, Task.RECOVERY_PLANNING))
+    for task in (Task.VISION, Task.SEGMENTATION, Task.TRANSCRIPTION):
+        assert not reg[task].enabled and reg[task].disabled_reason
 
 
 def test_every_model_variable_is_consumed_by_the_registry():
     env = {
-        "GROQ_INTENT_MODEL": "llama-3.1-70b-versatile", "GROQ_REQUIREMENTS_MODEL": "llama-3.1-70b-versatile", "GROQ_GENERAL_MODEL": "llama-3.1-70b-versatile",
-        "GROQ_ROOT_CAUSE_MODEL": "llama-3.1-70b-versatile", "GROQ_INVESTIGATION_MODEL": "llama-3.1-70b-versatile",
-        "GROQ_RECOVERY_PLANNING_MODEL": "llama-3.1-70b-versatile", "GROQ_VISION_MODEL": "llama-3.1-70b-versatile",
-        "GROQ_VOICE_MODEL": "whisper-large-v3-turbo", "GROQ_SEGMENTATION_MODEL": "llama-3.1-70b-versatile",
+        "GROQ_DEFAULT_MODEL": "openai/gpt-oss-1b", "GROQ_INTENT_MODEL": "openai/gpt-oss-2b",
+        "GROQ_REQUIREMENTS_MODEL": "openai/gpt-oss-3b", "GROQ_GENERAL_MODEL": "openai/gpt-oss-4b",
+        "GROQ_ROOT_CAUSE_MODEL": "openai/gpt-oss-5b", "GROQ_INVESTIGATION_MODEL": "openai/gpt-oss-6b",
+        "GROQ_RECOVERY_PLANNING_MODEL": "openai/gpt-oss-7b", "GROQ_VISION_MODEL": "openai/gpt-oss-8b",
+        "GROQ_SEGMENTATION_MODEL": "openai/gpt-oss-9b",
     }
     reg = build_registry(settings(**env))
-    got = {t: reg[t].model for t in reg}
-    assert got == {
-        Task.INTENT: "llama-3.1-70b-versatile", Task.REQUIREMENTS: "llama-3.1-70b-versatile", Task.GENERAL: "llama-3.1-70b-versatile",
-        Task.ROOT_CAUSE: "llama-3.1-70b-versatile", Task.INVESTIGATION: "llama-3.1-70b-versatile", Task.RECOVERY_PLANNING: "llama-3.1-70b-versatile",
-        Task.VISION: "llama-3.1-70b-versatile", Task.TRANSCRIPTION: "mixtral-8x7b-32768",
-        Task.SEGMENTATION: "llama-3.1-70b-versatile",
+    assert {t: reg[t].model for t in reg} == {
+        Task.INTENT: "openai/gpt-oss-2b", Task.REQUIREMENTS: "openai/gpt-oss-3b", Task.GENERAL: "openai/gpt-oss-4b",
+        Task.ROOT_CAUSE: "openai/gpt-oss-5b", Task.INVESTIGATION: "openai/gpt-oss-6b",
+        Task.RECOVERY_PLANNING: "openai/gpt-oss-7b", Task.VISION: "openai/gpt-oss-8b",
+        Task.SEGMENTATION: "openai/gpt-oss-9b", Task.TRANSCRIPTION: "openai/gpt-oss-1b",
     }
 
 
 def test_default_model_variable_drives_the_spark_tasks():
-    reg = build_registry(settings(GROQ_DEFAULT_MODEL="llama-3.1-70b-versatile"))
-    assert reg[Task.INTENT].model == reg[Task.VISION].model == "llama-3.1-70b-versatile"
+    reg = build_registry(settings(GROQ_DEFAULT_MODEL="openai/gpt-oss-120b"))
+    assert reg[Task.INTENT].model == reg[Task.VISION].model == "openai/gpt-oss-120b"
 
 
 def test_feature_flags_disable_capabilities_with_a_reason():
-    reg = build_registry(settings(GROQ_VISION_ENABLED="false",
-                                  GROQ_VOICE_ENABLED="false", GROQ_SEGMENTATION_ENABLED="false", GROQ_ENABLE_FALLBACK="false"))
-    for task in (Task.VISION, Task.TRANSCRIPTION, Task.SEGMENTATION, Task.ROOT_CAUSE,
-                 Task.INVESTIGATION, Task.RECOVERY_PLANNING):
+    reg = build_registry(settings(GROQ_VISION_ENABLED="false", GROQ_SEGMENTATION_ENABLED="false", GROQ_ENABLE_FALLBACK="false"))
+    for task in (Task.VISION, Task.SEGMENTATION, Task.TRANSCRIPTION):
         assert not reg[task].enabled and reg[task].disabled_reason
-    assert reg[Task.INTENT].enabled  # Spark is unaffected by the Wonder switch
+    assert all(reg[t].enabled for t in (Task.INTENT, Task.REQUIREMENTS, Task.GENERAL, Task.ROOT_CAUSE,
+                                        Task.INVESTIGATION, Task.RECOVERY_PLANNING))
 
 
 def test_a_model_is_never_routed_to_a_modality_it_does_not_support():
-    reg = build_registry(settings(GROQ_VISION_MODEL="mixtral-8x7b-32768", GROQ_SEGMENTATION_MODEL="muse-voice-transcribe-1.0",
-                                  GROQ_INTENT_MODEL="muse-voice-transcribe-1.0"))
-    for task in (Task.VISION, Task.SEGMENTATION, Task.INTENT):
+    reg = build_registry(settings(GROQ_VISION_MODEL="openai/gpt-oss-120b",
+                                  GROQ_SEGMENTATION_MODEL="openai/gpt-oss-120b"))
+    for task in (Task.VISION, Task.SEGMENTATION):
         assert not reg[task].enabled and "does not support" in reg[task].disabled_reason
+    assert reg[Task.INTENT].enabled
 
 
-def test_fallbacks_are_only_spark_to_spark_and_toggleable():
-    reg = build_registry(settings())
-    assert reg[Task.ROOT_CAUSE].fallback is Task.INTENT
-    assert reg[Task.INTENT].fallback is None and reg[Task.TRANSCRIPTION].fallback is None and reg[Task.SEGMENTATION].fallback is None
-    assert build_registry(settings(GROQ_ENABLE_FALLBACK="false"))[Task.ROOT_CAUSE].fallback is None
+def test_no_fallback_is_used_when_every_task_uses_the_same_model():
+    for fallback_enabled in ("true", "false"):
+        reg = build_registry(settings(GROQ_ENABLE_FALLBACK=fallback_enabled))
+        assert all(s.fallback is None for s in reg.values())
 
 
 def test_reliability_settings_are_read_and_bounded():
@@ -189,10 +191,10 @@ def test_text_goes_to_the_groq_responses_endpoint_with_a_bearer_key_and_develope
         return responses_ok("OK")
 
     res = service(handler).run_text(Task.INTENT, [{"role": "system", "content": "rules"}, {"role": "user", "content": "x"}])
-    assert seen["url"] == "https://api.groq.com/openai/v1/responses"
+    assert seen["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert seen["auth"] == f"Bearer {KEY}"
-    assert seen["body"]["model"] == "llama-3.1-70b-versatile"
-    assert [m["role"] for m in seen["body"]["input"]] == ["developer", "user"]
+    assert seen["body"]["model"] == "openai/gpt-oss-120b"
+    assert [m["role"] for m in seen["body"]["messages"]] == ["system", "user"]
     assert res.provider == "groq" and res.text == "OK" and res.request_id
 
 
@@ -302,17 +304,16 @@ def test_model_not_found_is_reported_as_model_unavailable():
         service(lambda r: err(404, code="model_not_found"), GROQ_ENABLE_FALLBACK="false").run_text(Task.INTENT, MSG)
 
 
-def test_wonder_falls_back_to_spark_and_the_fallback_is_recorded():
+def test_model_unavailable_is_reported_without_a_second_model():
     models: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
-        model = json.loads(req.content)["model"]
-        models.append(model)
-        return err(404, code="model_not_found") if model == "llama-3.1-70b-versatile" else responses_ok("ok", model)
+        models.append(json.loads(req.content)["model"])
+        return err(404, code="model_not_found")
 
-    res = service(handler).run_text(Task.ROOT_CAUSE, MSG)
-    assert models == ["llama-3.1-70b-versatile", "llama-3.1-70b-versatile"]
-    assert res.fallback_used and res.model == "llama-3.1-70b-versatile"
+    with pytest.raises(AIModelUnavailableError):
+        service(handler).run_text(Task.ROOT_CAUSE, MSG)
+    assert models == ["openai/gpt-oss-120b"]
 
 
 def test_no_fallback_on_auth_failure_or_when_disabled():
@@ -356,10 +357,9 @@ def test_empty_response_is_rejected():
 
 def _truncated_by_reasoning() -> httpx.Response:
     return httpx.Response(200, json={
-        "id": "resp_t", "object": "response", "created_at": 0, "model": "llama-3.1-70b-versatile", "status": "incomplete",
-        "incomplete_details": {"reason": "max_output_tokens"},
-        "output": [{"type": "reasoning", "id": "r", "summary": []}],
-        "usage": {"input_tokens": 1, "output_tokens": 64, "total_tokens": 65},
+        "id": "chatcmpl_t", "object": "chat.completion", "created": 0, "model": "openai/gpt-oss-120b",
+        "choices": [{"index": 0, "message": {"role": "assistant", "content": ""}, "finish_reason": "length"}],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 64, "total_tokens": 65},
     })
 
 
@@ -367,16 +367,16 @@ def test_reasoning_budget_exhaustion_is_retried_once_with_a_larger_budget():
     sent: list[int] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        sent.append(json.loads(request.content)["max_output_tokens"])
+        sent.append(json.loads(request.content)["max_completion_tokens"])
         return _truncated_by_reasoning() if len(sent) == 1 else responses_ok("OK")
 
-    out = service(handler).client.respond("llama-3.1-70b-versatile", MSG, max_tokens=64)
+    out = service(handler).client.respond("openai/gpt-oss-120b", MSG, max_tokens=64)
     assert out["text"] == "OK" and len(sent) == 2 and sent[1] > sent[0]
 
 
 def test_persistent_budget_exhaustion_reports_the_real_cause_not_a_generic_empty_response():
     with pytest.raises(AIInvalidResponseError, match="token budget"):
-        service(lambda r: _truncated_by_reasoning()).client.respond("llama-3.1-70b-versatile", MSG, max_tokens=64)
+        service(lambda r: _truncated_by_reasoning()).client.respond("openai/gpt-oss-120b", MSG, max_tokens=64)
 
 
 def test_extract_json_finds_an_object_inside_a_preamble():
@@ -388,27 +388,27 @@ def test_extract_json_finds_an_object_inside_a_preamble():
 # --- vision --------------------------------------------------------------------
 
 
-def test_vision_sends_an_input_image_data_url_to_groq_spark():
-    seen: dict[str, Any] = {}
+def test_vision_is_disabled_for_the_configured_text_model():
+    calls: list[httpx.Request] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
-        seen.update(json.loads(req.content))
+        calls.append(req)
         return responses_ok("a red square")
 
-    res = service(handler).analyze_image("describe", png(), "image/png")
-    parts = seen["input"][-1]["content"]
-    assert seen["model"] == "llama-3.1-70b-versatile" and [p["type"] for p in parts] == ["input_text", "input_image"]
-    assert parts[1]["image_url"].startswith("data:image/png;base64,") and res.text == "a red square"
+    with pytest.raises(AIUnsupportedTaskError, match="does not support vision"):
+        service(handler).analyze_image("describe", png(), "image/png")
+    assert not calls
 
 
 def test_image_validation_and_disabled_vision():
-    svc = service(lambda r: responses_ok("x"))
     with pytest.raises(AIInvalidInputError):
-        svc.analyze_image("d", b"GIF89a....", "image/png")
+        validate_image(b"GIF89a....", "image/png", 10_000_000)
     with pytest.raises(AIInvalidInputError):
-        svc.analyze_image("d", png(), "image/jpeg")  # declared type must match content
+        validate_image(png(), "image/jpeg", 10_000_000)
+    with pytest.raises(AIPayloadTooLargeError):
+        validate_image(png(), "image/png", 1)
     with pytest.raises(AIUnsupportedTaskError):
-        service(lambda r: responses_ok("x"), GROQ_VISION_ENABLED="false").analyze_image("d", png(), "image/png")
+        service(lambda r: responses_ok("x")).analyze_image("d", png(), "image/png")
 
 
 def test_text_task_rejects_non_text_modality():
@@ -432,124 +432,37 @@ def test_audio_validation_rules():
         validate_audio(wav(), "audio/wav", 10)
 
 
-def test_transcription_posts_multipart_request_and_audio_parts():
-    seen: dict[str, Any] = {}
+def test_transcription_is_disabled_without_an_audio_model():
+    calls: list[httpx.Request] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
-        seen.update(path=req.url.path, auth=req.headers["authorization"], ctype=req.headers["content-type"], body=req.content)
-        return httpx.Response(200, json={
-            "sessionId": "s1", "transcript": " the reward is wrong ", "audioDurationMs": 2500,
-            "turns": [{"turnId": 1, "startMs": 0, "endMs": 2400, "transcript": "the reward is wrong", "speaker": "A"}]})
+        calls.append(req)
+        return httpx.Response(200, json={"transcript": "the reward is wrong"})
 
-    out = service(handler).transcribe("rec.wav", wav(), "audio/wav", language="en")
-    assert seen["path"] == "/v1/audio/transcribe" and seen["auth"] == f"Bearer {KEY}" and seen["ctype"].startswith("multipart/form-data")
-    body = seen["body"]
-    assert b'name="request"' in body and b'"audioEncoding": "WAV"' in body and b"whisper-large-v3-turbo" in body
-    assert b'"languageBias": ["English"]' in body and b'name="audio"' in body and b"RIFF" in body
-    assert out["text"] == "the reward is wrong" and out["duration"] == 2.5 and out["turns"][0]["speaker"] == "A"
-    assert out["provider"] == "groq" and out["request_id"] == "s1"
+    with pytest.raises(AIUnsupportedTaskError, match="voice transcription disabled"):
+        service(handler).transcribe("rec.wav", wav(), "audio/wav", language="en")
+    assert not calls
 
 
-def test_transcription_errors_are_typed_and_empty_speech_is_reported():
-    with pytest.raises(AIInvalidInputError):
-        service(lambda r: httpx.Response(200, json={"transcript": "", "turns": [], "audioDurationMs": 10})).transcribe(
-            "r.wav", wav(), "audio/wav")
-    with pytest.raises(AIPayloadTooLargeError):
-        service(lambda r: err(413)).transcribe("r.wav", wav(), "audio/wav")
-    with pytest.raises(AIQuotaError):
-        service(lambda r: err(402, "billing_error")).transcribe("r.wav", wav(), "audio/wav")
-    with pytest.raises(AIInvalidResponseError):
-        service(lambda r: httpx.Response(200, json={"turns": []})).transcribe("r.wav", wav(), "audio/wav")
+def test_transcription_cannot_be_reenabled_by_an_obsolete_voice_model_override():
+    with pytest.raises(AIUnsupportedTaskError, match="voice transcription disabled"):
+        service(lambda r: httpx.Response(200, json={"transcript": "x"}),
+                GROQ_VOICE_MODEL="obsolete-audio-model").transcribe("r.wav", wav(), "audio/wav")
 
 
-# --- SAM segmentation --------------------------------------------------------------
+# --- segmentation ----------------------------------------------------------------
 
 
-def sse(events: list[dict[str, Any]]) -> httpx.Response:
-    body = "".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
-    return httpx.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
-
-
-def sam_line(w: int = 8, h: int = 6) -> str:
-    from meta_sam_parser._mask_codec import (
-        _encode_raster,  # test-only fixture encoder from the official package
-    )
-
-    raster = bytes(1 if 2 <= x < 6 and 1 <= y < 5 else 0 for y in range(h) for x in range(w))
-    return f"<0f>0<|box;x1=10;y1=20;x2=18;y2=26;w=64;h=48;c=0.9|><|mask;x=0;y=0;data={h},{w},{_encode_raster(raster, w, h)};c=0.9|>"
-
-
-def sam_events(line: str | None) -> list[dict[str, Any]]:
-    base = {"item_id": "msg_1", "output_index": 0, "content_index": 0, "sequence_number": 0}
-    events: list[dict[str, Any]] = [{"type": "response.created", "response": {"id": "r", "status": "in_progress"}, "sequence_number": 0}]
-    if line is not None:
-        events.append({"type": "response.output_text.delta", "delta": line, **base})
-        events.append({"type": "response.output_text.done", "text": line, **base})
-    events.append({"type": "response.completed", "response": {"id": "r", "status": "completed"}, "sequence_number": 9})
-    return events
-
-
-def test_sam_returns_decoded_boxes_and_masks_from_the_official_parser():
-    seen: dict[str, Any] = {}
+def test_segmentation_is_disabled_for_the_configured_text_model():
+    calls: list[httpx.Request] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
-        seen.update(path=req.url.path, body=json.loads(req.content))
-        return sse(sam_events(sam_line()))
+        calls.append(req)
+        return httpx.Response(200, content=b"data: [DONE]\n\n", headers={"content-type": "text/event-stream"})
 
-    out = service(handler).segment_image(png(), "image/png", "red square")
-    assert seen["path"] == "/v1/responses" and seen["body"]["model"] == "llama-3.1-70b-versatile" and seen["body"]["stream"] is True
-    content = seen["body"]["input"][0]["content"]
-    assert content[0] == {"type": "input_text", "text": "red square"} and content[1]["type"] == "input_image"
-    assert out["count"] == 1 and out["model"] == "llama-3.1-70b-versatile" and out["cached"] is False
-    box, mask = out["boxes"][0], out["masks"][0]
-    # the wire carries inclusive corners; the official parser reports half-open right/bottom edges (x2/y2 exclusive)
-    assert (box["x1"], box["y1"], box["x2"], box["y2"]) == (10, 20, 19, 27) and box["confidence"] == pytest.approx(0.9)
-    assert (mask["width"], mask["height"], mask["foreground_pixels"]) == (8, 6, 16)
-    from PIL import Image
-
-    img = Image.open(io.BytesIO(base64.b64decode(mask["mask_png_base64"])))
-    assert img.size == (8, 6) and img.getpixel((3, 2)) == 255 and img.getpixel((0, 0)) == 0
-
-
-def test_sam_zero_matches_is_a_valid_empty_result_not_an_error():
-    out = service(lambda r: sse(sam_events(None))).segment_image(png(), "image/png", "unicorn")
-    assert out["count"] == 0 and out["boxes"] == [] and out["masks"] == []
-
-
-def test_sam_api_failure_is_never_an_empty_success():
-    with pytest.raises(AIQuotaError):
-        service(lambda r: err(402, "billing_error")).segment_image(png(), "image/png", "duck")
-    with pytest.raises(AIModelUnavailableError):
-        service(lambda r: err(404, code="model_not_found")).segment_image(png(), "image/png", "duck")
-    truncated = sam_events(sam_line())[:-1]  # stream ends without response.completed
-    with pytest.raises(AIInvalidResponseError):
-        service(lambda r: sse(sam_events(None)[:1])).segment_image(png(), "image/png", "duck")  # no text, never completed
-    with pytest.raises(AIInvalidResponseError):
-        service(lambda r: sse(truncated)).segment_image(png(), "image/png", "duck")
-
-
-def test_sam_identical_requests_are_served_from_the_cache():
-    calls: list[int] = []
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        calls.append(1)
-        return sse(sam_events(sam_line()))
-
-    svc = service(handler)
-    first = svc.segment_image(png(), "image/png", "Red Square")
-    second = svc.segment_image(png(), "image/png", "red square")
-    assert len(calls) == 1 and first["cached"] is False and second["cached"] is True
-    svc.segment_image(png(), "image/png", "blue disc")
-    assert len(calls) == 2
-
-
-def test_sam_validates_the_concept_and_the_image():
-    svc = service(lambda r: sse(sam_events(None)))
-    for concept in ("", "  ", "x" * 200):
-        with pytest.raises(AIInvalidInputError):
-            svc.segment_image(png(), "image/png", concept)
-    with pytest.raises(AIInvalidInputError):
-        svc.segment_image(b"junk", "image/png", "duck")
+    with pytest.raises(AIUnsupportedTaskError, match="does not support segmentation"):
+        service(handler).segment_image(png(), "image/png", "duck")
+    assert not calls
 
 
 # --- model catalogue ------------------------------------------------------------------
@@ -557,15 +470,16 @@ def test_sam_validates_the_concept_and_the_image():
 
 def test_verify_models_records_listed_and_not_listed():
     def handler(req: httpx.Request) -> httpx.Response:
-        assert req.url.path == "/v1/models"
-        return httpx.Response(200, json={"object": "list", "data": [{"id": "llama-3.1-70b-versatile", "object": "model", "created": 1, "owned_by": "groq"}]})
+        assert req.url.path == "/openai/v1/models"
+        return httpx.Response(200, json={"object": "list", "data": [{"id": "openai/gpt-oss-120b", "object": "model", "created": 1, "owned_by": "groq"}]})
 
     svc = service(handler)
     result = svc.verify_models()
-    assert result["llama-3.1-70b-versatile"]["state"] == "listed" and result["whisper-large-v3-turbo"]["state"] == "not_listed"
+    assert set(result) == {"openai/gpt-oss-120b"} and result["openai/gpt-oss-120b"]["state"] == "listed"
     status = svc.status()
-    assert status["tasks"]["intent_interpretation"]["model_access"] == "listed" and status["last_connectivity_test"]
-    assert status["tasks"]["root_cause_investigation"]["model_access"] == "not_listed"
+    assert status["tasks"]["intent_interpretation"]["model_access"] == "listed"
+    assert status["tasks"]["root_cause_investigation"]["model_access"] == "listed"
+    assert status["last_connectivity_test"]
 
 
 def test_verify_models_reports_why_it_could_not_check():
@@ -591,38 +505,39 @@ def api():
     return TestClient(app), svc
 
 
-def test_voice_endpoint_transcribes_wav_without_leaking_the_key(api):
+def test_voice_endpoint_never_transcribes_because_voice_is_disabled(api):
     client, _ = api
     r = client.post("/api/v1/voice/transcribe", files={"audio": ("rec.wav", wav(), "audio/wav")})
-    assert r.status_code == 200 and KEY not in r.text
-    assert r.json()["text"] == "the reward is wrong" and r.json()["provider"] == "groq" and r.json()["model"] == "whisper-large-v3-turbo"
+    assert r.status_code == 501 and r.json()["error"]["code"] == "AI-007" and KEY not in r.text
 
 
-def test_voice_endpoint_rejects_non_wav_and_oversize_and_rate_limits(api):
-    client, svc = api
-    assert client.post("/api/v1/voice/transcribe", files={"audio": ("a.webm", b"\x1a\x45\xdf\xa3" + b"0" * 32, "audio/webm")}).status_code == 422
-    svc.settings = settings(GROQ_MAX_AUDIO_BYTES="100")
-    assert client.post("/api/v1/voice/transcribe", files={"audio": ("rec.wav", wav(), "audio/wav")}).status_code == 413
-    voice._hits.clear()
-    for _ in range(voice.RATE_LIMIT):
-        client.post("/api/v1/voice/transcribe", files={"audio": ("a.wav", b"x", "audio/wav")})
-    assert client.post("/api/v1/voice/transcribe", files={"audio": ("a.wav", b"x", "audio/wav")}).status_code == 429
+def test_voice_endpoint_rejects_every_upload_before_reading_it(api):
+    client, _ = api
+    for filename, content, ctype in (
+        ("a.webm", b"\x1a\x45\xdf\xa3" + b"0" * 32, "audio/webm"),
+        ("rec.wav", wav(), "audio/wav"),
+    ):
+        r = client.post("/api/v1/voice/transcribe", files={"audio": (filename, content, ctype)})
+        assert r.status_code == 501 and r.json()["error"]["code"] == "AI-007"
 
 
 def test_voice_status_endpoint_reports_state_without_secrets(api):
     client, _ = api
     r = client.get("/api/v1/voice/status")
-    assert r.status_code == 200 and r.json()["model"] == "whisper-large-v3-turbo" and KEY not in r.text
+    assert r.status_code == 200 and KEY not in r.text
+    body = r.json()
+    assert body["provider"] == "groq" and body["model"] == "openai/gpt-oss-120b"
+    assert body["state"] == "disabled" and "voice transcription disabled" in body["reason"]
 
 
-def test_voice_endpoint_reports_a_missing_key_as_unavailable():
+def test_voice_endpoint_reports_disabled_even_without_a_key():
     voice._hits.clear()
     app = FastAPI()
     app.include_router(voice.router)
     s = AISettings.from_env({})
     app.dependency_overrides[get_ai_service] = lambda: AIService(s, client=GroqClient(s.base_url, s.api_key))
     r = TestClient(app).post("/api/v1/voice/transcribe", files={"audio": ("rec.wav", wav(), "audio/wav")})
-    assert r.status_code == 503 and r.json()["error"]["code"] == "AI-001"
+    assert r.status_code == 501 and r.json()["error"]["code"] == "AI-007"
 
 
 # --- Groq is the only provider ----------------------------------------------------------------

@@ -42,18 +42,18 @@ def _call_or_skip(fn):
         pytest.fail(f"{exc.code}: {exc.message}")
 
 
-def test_muse_spark_text(settings):
+def test_configured_model_text(settings):
     out = _call_or_skip(lambda: AIService(settings).client.respond(
         settings.default_model, [{"role": "user", "content": d.PROBE_PROMPT}], max_tokens=64, retries=0))
     assert out["text"].strip()
 
 
-def test_muse_spark_image_understanding(settings):
+def test_configured_model_image_understanding(settings):
     res = _call_or_skip(lambda: AIService(settings).analyze_image(d.PROBE_IMAGE_PROMPT, d.probe_image(), "image/png"))
     assert res.text.strip()
 
 
-def test_muse_wonder_is_verified_without_fallback(settings):
+def test_root_cause_model_is_verified_without_fallback(settings):
     svc = AIService(settings)
     spec = svc.registry[Task.ROOT_CAUSE]
     out = _call_or_skip(lambda: svc.client.respond(

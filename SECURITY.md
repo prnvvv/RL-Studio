@@ -33,7 +33,7 @@ This repository follows the root-level `AGENTS.md` security requirements:
   - Model responses, logs, environment descriptions, and developer-supplied code
     are treated as untrusted input.
 
-- **Restrict Meta AI prompts to relevant evidence only.**
+- **Restrict Groq AI prompts to relevant evidence only.**
   - Do not include secrets or unrelated personal data in diagnosis prompts.
 
 - **Apply request size limits, timeouts, rate limits on sensitive endpoints,**
