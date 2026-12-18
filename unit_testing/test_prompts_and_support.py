@@ -14,7 +14,7 @@ from backend.verification.agent.agent_controller import VerificationAgentControl
 from backend.verification.analysis.execution_analyzer import analyse_execution_evidence
 from backend.verification.exceptions import InputValidationError, PersistenceError
 from backend.verification.intent.intent_parser import parse_intent
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 from backend.verification.llm.prompts import get_prompt
 from backend.verification.models import (
     AgentMetadata,
@@ -245,7 +245,7 @@ def test_storage_rejects_unknown_identifiers() -> None:
 def test_controller_runs_the_workflow_and_persists_results() -> None:
     store = InMemoryVerificationStore()
     controller = VerificationAgentController(
-        model_client=OfflineMockMetaClient(), storage=store
+        model_client=OfflineMockGroqClient(), storage=store
     )
     verification_input = _input()
     context = VerificationContext(

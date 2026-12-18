@@ -23,6 +23,8 @@ import io
 import os
 import struct
 import sys
+import wave
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -36,9 +38,8 @@ from .errors import (
     AIRateLimitError,
     AITimeoutError,
 )
-
 from .registry import Task, build_registry
-from .settings import AISettings
+from .settings import DEFAULT_BASE_URL, AISettings
 
 NOT_CONFIGURED = "NOT_CONFIGURED"
 CONFIGURED = "CONFIGURED"
@@ -56,7 +57,24 @@ REQUIRED_PACKAGES = {"openai": "openai", "groq": "groq"}  # groq is now a requir
 FORBIDDEN_IMPORTS = ("torch", "torchvision", "transformers", "huggingface_hub")  # groq is now the allowed provider
 
 PROBE_PROMPT = "Reply with the single word OK."
+PROBE_IMAGE_PROMPT = "Describe this image in one sentence."
 ALL_PROBES = ("spark", "voice", "sam")
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    ok: bool
+    detail: str
+
+
+@dataclass
+class Probe:
+    capability: str
+    state: str
+    detail: str
+    reached: list[str] = field(default_factory=list)
+    output_summary: dict[str, Any] = field(default_factory=dict)
 
 
 def env_file_status(root: Path | None = None) -> dict[str, Any]:
@@ -201,8 +219,8 @@ def run_probes(settings: AISettings, only: tuple[str, ...] = ALL_PROBES) -> list
         probes.append(_run("SAM 3.1 (segmentation)", Task.SEGMENTATION, service, listed,
                            lambda sp: service.segment_image(probe_image(), "image/png", "circle"),
                            lambda r: (INFERENCE_SUCCESSFUL, "segmentation data was returned",
-                                      {"objects": r["count"], "masks": len(r["masks"])} if r["count"]
-                                      else (API_CONNECTED, "the request completed with zero matches", {"objects": 0})))
+                                      {"objects": r["count"], "masks": len(r["masks"])}) if r["count"]
+                                 else (API_CONNECTED, "the request completed with zero matches", {"objects": 0})))
     return probes
 
 

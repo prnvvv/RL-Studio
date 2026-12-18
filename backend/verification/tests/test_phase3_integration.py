@@ -6,7 +6,7 @@ What is real here
     * the Phase 2 evidence builder, requirement validation, LangGraph workflows, the deterministic
       verification engine, persistence and the Person 4 ``ProvenanceService`` incident registration
 What is NOT real
-    * the hosted model: only the Meta HTTP transport is scripted. This test makes no live Meta
+    * the hosted model: only the Groq HTTP transport is scripted. This test makes no live Groq
       call and does not verify live provider behaviour.
 No ``VerificationInput``, event or evidence record is hand-built.
 """

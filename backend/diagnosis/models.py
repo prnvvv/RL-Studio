@@ -1,6 +1,6 @@
 """Schemas for the model's advisory output (root-cause analysis and recovery recommendations).
 
-These validate what Muse Wonder *proposes*. Nothing here is a verdict: ``grounding.py`` then checks every cited
+These validate what the configured Groq model *proposes*. Nothing here is a verdict: ``grounding.py`` then checks every cited
 evidence reference against the persisted records before anything is stored or shown, and no model output can raise
 a hypothesis to a confirmed root cause or authorise an action.
 """

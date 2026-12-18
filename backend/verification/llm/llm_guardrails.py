@@ -1,7 +1,7 @@
 """LLM guardrails - model output safety and policy enforcement for RL Studio.
 
 Application-level guardrails that enforce safety constraints in code, not
-just in prompts.  Guardrails operate on inputs and outputs of the Meta
+just in prompts.  Guardrails operate on inputs and outputs of the Groq
 Model API integration and are enforceable by the verification agent,
 planner, and controller.
 

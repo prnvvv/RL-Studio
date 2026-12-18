@@ -7,7 +7,7 @@ Two responsibilities:
    references, a violation without any expected/actual value, or a check
    result that references a requirement that was never planned.
 2. **Investigator handoff.**  Normalise and validate the advisory structure
-   returned by a Meta AI provider.  A hypothesis is never promoted to a
+   returned by a Groq AI provider.  A hypothesis is never promoted to a
    confirmed root cause without supporting evidence references.
 
 Validation never rewrites a deterministic verdict.  Problems are returned as
@@ -26,7 +26,7 @@ from backend.verification.models import (
     VerificationResult,
 )
 
-#: Minimum keys an investigator response must carry (interfaces.MetaAIProvider).
+#: Minimum keys an investigator response must carry (interfaces.GroqAIProvider).
 INVESTIGATION_REQUIRED_KEYS: tuple[str, ...] = (
     "summary",
     "observed_facts",

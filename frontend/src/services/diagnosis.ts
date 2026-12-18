@@ -2,7 +2,7 @@
  * Advisory diagnosis service. Binds `backend/api/routers/diagnosis.py` and `incidents.py`:
  *
  * - `GET  /api/v1/incidents?run_id=`                              incidents recorded for a run
- * - `POST /api/v1/incidents/{id}/investigations`                  evidence-grounded root-cause analysis (Muse Wonder)
+ * - `POST /api/v1/incidents/{id}/investigations`                  evidence-grounded root-cause analysis (Groq)
  * - `GET  /api/v1/incidents/{id}/investigations`                  stored analyses, newest first
  * - `POST /api/v1/incidents/{id}/recovery-recommendations`        advisory options; never executed
  *

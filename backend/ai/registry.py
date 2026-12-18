@@ -43,7 +43,6 @@ MODEL_FAMILIES: dict[str, frozenset[Modality]] = {
     "llama-3.1-70b-versatile": frozenset({Modality.TEXT, Modality.VISION}),
     "llama-3.3-70b-versatile": frozenset({Modality.TEXT, Modality.VISION}),
     "gpt-oss": frozenset({Modality.TEXT}),
-    "qwen": frozenset({Modality.TEXT}),
     "allam": frozenset({Modality.TEXT}),
     "mixtral": frozenset({Modality.TEXT}),
     "sam": frozenset({Modality.SEGMENTATION}),
@@ -92,19 +91,9 @@ def _is_groq_model(model: str) -> bool:
     return family in MODEL_FAMILIES and Modality.TEXT in MODEL_FAMILIES[family]
 
 
-def _is_muse_model(model: str) -> bool:
-    """Legacy helper kept for compatibility; no Muse models are configured."""
-    return False
-
-
 def _is_sam_model(model: str) -> bool:
     """Check if a model name is a SAM segmentation model."""
     return model_family(model) == "sam"
-
-
-def _is_muse_wonder(model: str) -> bool:
-    """Legacy helper kept for compatibility; no Wonder models are configured."""
-    return False
 
 
 def build_registry(s: AISettings) -> dict[Task, TaskSpec]:
@@ -127,16 +116,16 @@ def build_registry(s: AISettings) -> dict[Task, TaskSpec]:
             fallback=fallback if s.enable_fallback else None, output_schema=schema, preview=False, **common,
         )
 
-    # Llama: the model for interpretation, extraction and general assistance.
+    # The configured model serves interpretation, extraction and general assistance.
     intent = text(Task.INTENT, s.intent_model, "IntentInterpretation")
     reqs = text(Task.REQUIREMENTS, s.requirements_model, "RequirementSet")
     general = text(Task.GENERAL, s.general_model, "")
-    # Investigation/recovery use the same Llama model (no separate preview model).
+    # Investigation/recovery use the same configured model (no separate preview model).
     invest = text(Task.INVESTIGATION, s.investigation_model, "InvestigationNotes", Task.INTENT)
     root = text(Task.ROOT_CAUSE, s.root_cause_model, "RootCauseAnalysis", Task.INTENT)
     recovery = text(Task.RECOVERY_PLANNING, s.recovery_planning_model, "RecoveryPlan", Task.INTENT)
 
-    # Voice transcription is disabled (no Whisper/ASR model configured; Llama-only deployment).
+    # Voice transcription is disabled (no audio model configured).
     voice = TaskSpec(
         Task.TRANSCRIPTION, groq, s.default_model, Modality.AUDIO, enabled=False,
         disabled_reason="voice transcription disabled (no audio model configured)", output_schema="Transcription", **common,

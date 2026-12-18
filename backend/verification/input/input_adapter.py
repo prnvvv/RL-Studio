@@ -3,9 +3,9 @@
 Accepts structured agent / environment / training data, developer intent,
 documentation, and execution evidence — and produces a validated,
 canonical ``VerificationInput`` (or ``VerificationContext``) ready for the
-downstream intent interpreter and Meta AI-powered verification agent.
+downstream intent interpreter and Groq AI-powered verification agent.
 
-The adapter does NOT implement intent interpretation, Meta AI calls, tool
+The adapter does NOT implement intent interpretation, Groq AI calls, tool
 execution, or storage access.  It merely adapts and validates incoming data,
 preserving the distinction between structured configuration and
 natural-language intent, and supporting optional / incomplete inputs.

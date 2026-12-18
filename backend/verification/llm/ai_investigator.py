@@ -52,10 +52,10 @@ class AIServiceInvestigator:
 
     def investigate(self, request: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(request, dict):
-            raise Exception("investigation request must be an object")
+            raise TypeError("investigation request must be an object")
         prompt = request.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip():
-            raise Exception("investigation request requires a non-empty 'prompt'")
+            raise ValueError("investigation request requires a non-empty 'prompt'")
         result = self._ai.run_text(
             self._task,
             [{"role": "system", "content": INVESTIGATION_SYSTEM_INSTRUCTION}, {"role": "user", "content": prompt}],
@@ -63,10 +63,10 @@ class AIServiceInvestigator:
         try:
             payload = extract_json(result.text)
         except ValueError as exc:
-            raise Exception(
+            raise AIInvalidResponseError(
                 "model response is not valid JSON", provider=result.provider, model=result.model) from exc
         if not isinstance(payload, dict):
-            raise Exception(
+            raise AIInvalidResponseError(
                 "model response JSON is not an object", provider=result.provider, model=result.model)
         payload["_metadata"] = {
             "provider": result.provider,

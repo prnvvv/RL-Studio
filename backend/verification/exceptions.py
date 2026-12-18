@@ -154,7 +154,7 @@ class VerificationExecutionError(VerificationError):
 
 
 # ---------------------------------------------------------------------------
-# 7. Meta AI provider failure
+# 7. Groq AI provider failure
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
@@ -167,8 +167,8 @@ class VerificationExecutionError(VerificationError):
 # ---------------------------------------------------------------------------
 
 
-class MetaAIProviderError(VerificationError):
-    """Raised when the Meta AI provider cannot be reached, refuses the
+class GroqAIProviderError(VerificationError):
+    """Raised when the Groq AI provider cannot be reached, refuses the
     request, times out, or returns malformed output.
 
     Sub‑classes may add detail, but the base class preserves a safe message

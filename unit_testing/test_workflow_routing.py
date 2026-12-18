@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.verification.agent.verification_agent import run_verification_state
-from backend.verification.llm.mock_client import OfflineMockMetaClient
+from backend.verification.llm.mock_client import OfflineMockGroqClient
 from unit_testing.conftest import make_evidence, make_payload
 
 
@@ -49,7 +49,7 @@ def test_plan_failure_short_circuits_to_complete(payload: dict[str, Any]) -> Non
 
 
 def test_passing_run_skips_investigation_even_with_provider(
-    payload: dict[str, Any], offline_client: OfflineMockMetaClient
+    payload: dict[str, Any], offline_client: OfflineMockGroqClient
 ) -> None:
     """A PASS verdict must not trigger the advisory model at all."""
     payload["execution_evidence"]["reward"]["observed"] = 25.0
@@ -64,7 +64,7 @@ def test_passing_run_skips_investigation_even_with_provider(
 
 
 def test_failing_run_routes_to_investigation(
-    payload: dict[str, Any], offline_client: OfflineMockMetaClient
+    payload: dict[str, Any], offline_client: OfflineMockGroqClient
 ) -> None:
     """A non-PASS verdict with a provider is routed to the investigate node."""
     state = run_verification_state(payload, model_client=offline_client)
@@ -80,7 +80,7 @@ def test_failing_run_routes_to_investigation(
 
 
 def test_investigation_can_be_disabled_explicitly(
-    payload: dict[str, Any], offline_client: OfflineMockMetaClient
+    payload: dict[str, Any], offline_client: OfflineMockGroqClient
 ) -> None:
     """``investigate=False`` skips the provider while checks still fail."""
     payload["investigate"] = False

@@ -1,6 +1,6 @@
 """LangGraph workflow for incident investigation and recovery planning.
 
-``load_context -> reuse_check -> gate -> reason (Muse Wonder) -> ground -> persist``
+``load_context -> reuse_check -> gate -> reason (configured Groq model) -> ground -> persist``
 
 Only ``reason`` touches a model. Context retrieval, the reuse check, the evidence gate, grounding and persistence are
 ordinary code: a model is called once per distinct evidence context (never per training step), and not at all when
