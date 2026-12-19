@@ -179,8 +179,9 @@ describe('WarehousePlaybackViewer', () => {
     // Step the cursor forward through the recorded timesteps.
     const stepButton = screen.getByRole('button', { name: 'Step forward one recorded timestep' })
     fireEvent.click(stepButton)
+    await waitFor(() => expect(screen.getAllByTestId('trajectory-dot')).toHaveLength(2))
     fireEvent.click(stepButton)
-    expect(screen.getAllByTestId('trajectory-dot')).toHaveLength(3)
+    await waitFor(() => expect(screen.getAllByTestId('trajectory-dot')).toHaveLength(3))
 
     const trajectoryToggle = screen.getByRole('checkbox', { name: 'Trajectory' })
     expect(trajectoryToggle).toBeChecked()
