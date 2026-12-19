@@ -1,31 +1,26 @@
-import { useCallback, useMemo } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { ApplicationShell } from '../components/layout/ApplicationShell'
+import { useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/ui/EmptyState'
 import { UnavailableState } from '../components/ui/UnavailableState'
 import { LineChart } from '../components/charts/LineChart'
 import { EventTimeline } from '../features/monitoring/EventTimeline'
-import { LiveStatsPanel, LiveStatRow } from '../features/monitoring/LiveStatsPanel'
+import { LiveStatsPanel, type LiveStatRow } from '../features/monitoring/LiveStatsPanel'
 import { LiveConnectionStatus } from '../features/monitoring/LiveConnectionStatus'
-import { MonitoringIcon, MonitoringPanel } from '../features/monitoring/MonitoringPanel'
+import { MonitoringLayout } from '../features/monitoring/MonitoringLayout'
+import { MonitoringPanel } from '../features/monitoring/MonitoringPanel'
 import { NoRunSelected } from '../features/monitoring/NoRunSelected'
-import { ProjectIntentPanel } from '../features/projects/ProjectIntentPanel'
-import { RunScopeField } from '../features/monitoring/RunScopeField'
 import { RunLifecycleStatus } from '../features/monitoring/RunLifecycleStatus'
 import { liveEventsToTimeline } from '../features/monitoring/eventPresentation'
+import { monitoringPath } from '../features/monitoring/monitoringRoute'
+import { useMonitoringScope } from '../features/monitoring/useMonitoringScope'
 import { LiveEventsProvider, useLiveEventsContext } from '../contexts/LiveEventsContext'
 import { useRunStatus } from '../hooks/useRunStatus'
-import { useSelectedRun, type SelectedRun } from '../hooks/useSelectedRun'
-import { RunContextBar, reasonLabel, stamp } from '../features/trainingHistory/RunContextBar'
+import type { SelectedRun } from '../hooks/useSelectedRun'
+import { reasonLabel, stamp } from '../features/trainingHistory/RunContextBar'
 import { metricRows, rewardSeries, useRunMetrics } from '../features/trainingHistory/useRunMetrics'
 import { createRunService } from '../services/runs'
 import { formatUtcDate, formatUtcTime } from '../utils/datetime'
-import '../features/monitoring/monitoring.css'
 
-const MONITOR_SCOPE_FORM_ID = 'monitor-run-scope'
-
-// No run-metrics endpoint is bound (Person 2 contract pending), so every stat
-// is an explicit unknown rather than a zero or an estimate.
 const liveStats: LiveStatRow[] = [
   { id: 'episode', label: 'Episode', kind: 'episode', value: null },
   { id: 'total-steps', label: 'Total Steps', kind: 'steps', value: null },
@@ -34,20 +29,12 @@ const liveStats: LiveStatRow[] = [
   { id: 'training-time', label: 'Training Time', kind: 'time', value: null },
 ]
 
-/**
- * Backend-reported lifecycle for the selected run, polled until a canonical
- * terminal state. Kept separate so the polling hook only runs with a run id.
- */
 function RunLifecycleSection({ runId }: { runId: string }) {
   const runService = useMemo(createRunService, [])
   const status = useRunStatus(runId, runService)
 
   return (
-    <MonitoringPanel
-      title="Run lifecycle"
-      icon="lifecycle"
-      description="Read from the run status endpoint. A failed read keeps the last recorded state and marks it stale."
-    >
+    <MonitoringPanel title="Run lifecycle" icon="lifecycle">
       <RunLifecycleStatus
         state={status.state}
         snapshotAsOf={status.lastUpdated}
@@ -57,15 +44,10 @@ function RunLifecycleSection({ runId }: { runId: string }) {
   )
 }
 
-/** Lifecycle of a project run, read from the persisted run catalog (also for finished, stopped or interrupted runs). */
 function CatalogLifecycleSection({ run }: { run: NonNullable<SelectedRun['run']> }) {
   const reason = reasonLabel(run)
   return (
-    <MonitoringPanel
-      title="Run lifecycle"
-      icon="lifecycle"
-      description="Read from the persisted run record, so it is the same for a live, finished, stopped or interrupted run."
-    >
+    <MonitoringPanel title="Run lifecycle" icon="lifecycle">
       <dl className="th-bar__facts" aria-label="Recorded run lifecycle">
         <div>
           <dt>Status</dt>
@@ -104,23 +86,14 @@ function CatalogLifecycleSection({ run }: { run: NonNullable<SelectedRun['run']>
   )
 }
 
-interface MonitoringContentProps {
+interface OverviewProps {
   selected: SelectedRun
   runId: string | null
   incidentId: string | null
-  onScope: (runId: string) => void
-  onClearScope: () => void
 }
 
-function MonitoringContent({
-  selected,
-  runId,
-  incidentId,
-  onScope,
-  onClearScope,
-}: MonitoringContentProps) {
+function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
   const live = useLiveEventsContext()
-  // Persisted metrics of the selected project run: history for a finished run, polled only while it is active.
   const history = useRunMetrics(selected.projectId, runId, selected.run?.active ?? false)
   const historyReady =
     history.status === 'ready' && history.metrics !== null && history.metrics.run_id === runId
@@ -128,83 +101,17 @@ function MonitoringContent({
     ? metricRows(history.metrics, selected.run?.duration_seconds ?? null)
     : liveStats
   const series = historyReady ? rewardSeries(history.metrics, runId ?? 'run') : []
-  const scoped = selected.projectId !== null && runId !== null
-  const linkRun = scoped ? `runId=${encodeURIComponent(runId)}` : null
-  const join = (suffix: string) =>
-    linkRun === null ? suffix : suffix === '' ? `?${linkRun}` : `${suffix}&${linkRun}`
-  const events = liveEventsToTimeline(live.events)
-
-  const runSuffix = runId === null ? '' : `?runId=${encodeURIComponent(runId)}`
-  const incidentSuffix = incidentId === null ? '' : `?incidentId=${encodeURIComponent(incidentId)}`
-
+  const events = liveEventsToTimeline(live.events).slice(0, 8)
   const lastBatch =
     live.lastUpdated === null
       ? null
       : [formatUtcDate(live.lastUpdated), formatUtcTime(live.lastUpdated)]
           .filter((part): part is string => part !== null)
           .join(' ')
+  const eventsPath = monitoringPath('events', runId, incidentId)
 
   return (
-    <div className="mon-page">
-      <header className="mon-header">
-        <p className="mon-eyebrow">System monitoring</p>
-        <h1 className="mon-title">Monitoring</h1>
-        <p className="mon-subtitle">Observe training behaviour and recorded execution events</p>
-      </header>
-
-      <RunContextBar selected={selected} />
-
-      <section className="mon-run" aria-label="Run scope and identifier">
-        <div className="mon-run__cell">
-          <div className="mon-run__lead">
-            <MonitoringIcon name="target" />
-            <div className="mon-panel__titles">
-              <h2 className="mon-panel__title">Run scope</h2>
-              <p className="mon-panel__description">
-                The page shows one run at a time. Events and lifecycle are only read for the
-                selected identifier.
-              </p>
-            </div>
-          </div>
-          {runId === null ? null : (
-            <div className="mon-run__actions">
-              <button type="button" className="mon-button" onClick={onClearScope}>
-                Clear run scope
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="mon-run__divider" aria-hidden="true" />
-
-        <div className="mon-run__cell">
-          <div className="mon-run__lead">
-            <MonitoringIcon name="layers" />
-            <div className="mon-panel__titles">
-              <h2 className="mon-panel__title">Run identifier</h2>
-              <p className="mon-panel__description">
-                Subscribes this page to the run&apos;s live event stream and status endpoint.
-              </p>
-            </div>
-          </div>
-          <div className="mon-runid">
-            <RunScopeField
-              formId={MONITOR_SCOPE_FORM_ID}
-              value={runId ?? ''}
-              onSubmit={onScope}
-              label="Run identifier"
-            />
-          </div>
-          {incidentId !== null ? (
-            <p className="mon-incident">
-              Incident scope <code>{incidentId}</code> is carried from the link that opened this
-              page. Incident records are not loaded here;{' '}
-              <Link to={`/diagnosis-recovery${incidentSuffix}`}>open the incident record</Link>.
-            </p>
-          ) : null}
-        </div>
-      </section>
-
+    <>
       <LiveConnectionStatus state={live.connection} />
 
       {live.connection === 'disconnected' ? (
@@ -219,75 +126,24 @@ function MonitoringContent({
         </div>
       ) : null}
 
-      {runId === null ? null : selected.run !== null ? (
-        <CatalogLifecycleSection run={selected.run} />
-      ) : selected.projectId !== null && selected.status === 'loading' ? null : (
-        <RunLifecycleSection runId={runId} />
-      )}
-
-      <div className="mon-main">
-        <MonitoringPanel
-          title="Recent Events"
-          icon="layers"
-          description="Recorded execution events. Event types are shown exactly as recorded and are not classified in the interface yet."
-          footer={
-            runId === null ? undefined : (
-              <span>
-                {`Live window: ${live.events.length} event${live.events.length === 1 ? '' : 's'}`}
-                {lastBatch === null ? ' · no batch received yet' : ` · last batch ${lastBatch}`}
-                {' · no paged history endpoint is available'}
-              </span>
-            )
-          }
-        >
-          {runId === null ? (
-            <NoRunSelected />
-          ) : events.length === 0 ? (
-            <EmptyState
-              title="No events recorded for this scope"
-              description="The backend replays its most recent events when the live connection opens. Nothing has been recorded for this run yet."
-            />
-          ) : (
-            <EventTimeline events={events} />
-          )}
-        </MonitoringPanel>
-
-        <div className="mon-side">
-          <MonitoringPanel
-            title="Live Stats"
-            icon="chart"
-            description="Training metrics, not held-out evaluation metrics."
-          >
-            <LiveStatsPanel rows={stats} />
-            <p className="mon-note">
-              <MonitoringIcon name="info" className="" />
-              <span>
-                {historyReady
-                  ? 'Read from this run\u2019s persisted training record. A value the run did not record stays unavailable.'
-                  : 'No run metrics are loaded, so these values stay explicitly unavailable rather than being estimated from events.'}
-              </span>
+      <section className="mon-kpis" aria-label="Live Stats">
+        <div className="mon-kpis__head">
+          <div>
+            <h2 className="mon-kpis__title">Live Stats</h2>
+            <p className="mon-kpis__meta">
+              {historyReady
+                ? 'Read from this run\u2019s persisted training record.'
+                : 'No run metrics are loaded, so these values stay explicitly unavailable rather than being estimated from events.'}
             </p>
-          </MonitoringPanel>
-
-          <MonitoringPanel title="Related views" icon="link">
-            <nav className="mon-links" aria-label="Related views">
-              <Link to={`/training${runSuffix}`}>Training dashboard</Link>
-              <Link to={`/diagnosis-recovery${join(incidentSuffix)}`}>
-                Diagnosis &amp; Recovery
-              </Link>
-              <Link to={`/reports${join(incidentSuffix)}`}>Reports</Link>
-            </nav>
-            <p className="mon-hint">
-              Links carry the selected run or incident scope to the destination page.
-            </p>
-          </MonitoringPanel>
+          </div>
         </div>
-      </div>
+        <LiveStatsPanel rows={stats} />
+      </section>
 
       <MonitoringPanel
         title="Comparison Charts"
         icon="pulse"
-        description="Reward trend against healthy, faulty, and recovered baselines. Secondary to the areas above."
+        description="Reward trend for the selected run."
       >
         <LineChart
           title="Reward versus training steps by run"
@@ -308,51 +164,62 @@ function MonitoringContent({
         </div>
       </MonitoringPanel>
 
-      {selected.projectId === null ? null : (
-        // Same Intent-to-Verification pipeline as everywhere else: describe expectations in natural language, confirm
-        // the extracted requirements, then verify them against the run selected here (deterministic verdicts).
-        <ProjectIntentPanel projectId={selected.projectId} selectedRunId={selected.runId} />
-      )}
-    </div>
+      <div className="mon-overview-grid">
+        <MonitoringPanel
+          title="Recent Events"
+          icon="layers"
+          actions={
+            runId === null ? undefined : (
+              <Link className="mon-link-action" to={eventsPath}>
+                View all events →
+              </Link>
+            )
+          }
+          footer={
+            runId === null ? undefined : (
+              <span>
+                {`Live window: ${live.events.length} event${live.events.length === 1 ? '' : 's'}`}
+                {lastBatch === null ? ' · no batch received yet' : ` · last batch ${lastBatch}`}
+              </span>
+            )
+          }
+        >
+          {runId === null ? (
+            <NoRunSelected />
+          ) : events.length === 0 ? (
+            <EmptyState
+              title="No events recorded for this scope"
+              description="The backend replays its most recent events when the live connection opens. Nothing has been recorded for this run yet."
+            />
+          ) : (
+            <EventTimeline events={events} compact />
+          )}
+        </MonitoringPanel>
+
+        {runId === null ? null : selected.run !== null ? (
+          <CatalogLifecycleSection run={selected.run} />
+        ) : selected.projectId !== null && selected.status === 'loading' ? null : (
+          <RunLifecycleSection runId={runId} />
+        )}
+      </div>
+    </>
   )
 }
 
 export function MonitoringPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const selected = useSelectedRun()
-  const runParam = searchParams.get('runId')
-  const runId = runParam !== null && runParam.trim() !== '' ? runParam : null
-  const incidentParam = searchParams.get('incidentId')
-  const incidentId = incidentParam !== null && incidentParam.trim() !== '' ? incidentParam : null
-
-  // Scope changes update the URL (not private component state) so a refresh or
-  // a shared link preserves the selected run, and so the incident scope survives.
-  const scopeToRun = useCallback(
-    (nextRunId: string) => {
-      const params = new URLSearchParams(searchParams)
-      params.set('runId', nextRunId)
-      setSearchParams(params)
-    },
-    [searchParams, setSearchParams],
-  )
-
-  const clearRunScope = useCallback(() => {
-    const params = new URLSearchParams(searchParams)
-    params.delete('runId')
-    setSearchParams(params)
-  }, [searchParams, setSearchParams])
+  const { selected, runId, incidentId, onScope, onClearScope } = useMonitoringScope()
 
   return (
-    <ApplicationShell>
-      <LiveEventsProvider runId={runId}>
-        <MonitoringContent
-          selected={selected}
-          runId={runId}
-          incidentId={incidentId}
-          onScope={scopeToRun}
-          onClearScope={clearRunScope}
-        />
-      </LiveEventsProvider>
-    </ApplicationShell>
+    <LiveEventsProvider runId={runId}>
+      <MonitoringLayout
+        selected={selected}
+        runId={runId}
+        incidentId={incidentId}
+        onScope={onScope}
+        onClearScope={onClearScope}
+      >
+        <OverviewContent selected={selected} runId={runId} incidentId={incidentId} />
+      </MonitoringLayout>
+    </LiveEventsProvider>
   )
 }
