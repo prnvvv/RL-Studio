@@ -192,18 +192,22 @@ describe('MonitoringPage', () => {
     )
   })
 
-  it('keeps the selected run and incident scope in related links', () => {
+  it('shows monitoring-only sub-navigation without cross-section related links', () => {
     renderPage('/monitoring?runId=run_1&incidentId=inc_2')
 
-    // Scoped to the panel: the application shell also has a "Reports" link.
-    const related = within(screen.getByRole('region', { name: 'Related views' }))
-    expect(related.getByRole('link', { name: 'Training dashboard' })).toHaveAttribute(
+    expect(screen.queryByRole('region', { name: 'Related views' })).not.toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Monitoring views' })
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'href',
-      '/training?runId=run_1',
+      '/monitoring?runId=run_1&incidentId=inc_2',
     )
-    expect(related.getByRole('link', { name: 'Reports' })).toHaveAttribute(
+    expect(within(tabs).getByRole('link', { name: 'Events' })).toHaveAttribute(
       'href',
-      '/reports?runId=run_1&incidentId=inc_2',
+      '/monitoring/events?runId=run_1&incidentId=inc_2',
+    )
+    expect(within(tabs).getByRole('link', { name: 'Verification' })).toHaveAttribute(
+      'href',
+      '/monitoring/verification?runId=run_1&incidentId=inc_2',
     )
   })
 
