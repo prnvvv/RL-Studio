@@ -3,9 +3,7 @@ import { Link } from 'react-router-dom'
 import { ApplicationShell } from '../../components/layout/ApplicationShell'
 import { MonitoringRunHeader } from './MonitoringRunHeader'
 import { MonitoringTabs } from './MonitoringTabs'
-import { monitoringSearch } from './monitoringRoute'
 import type { SelectedRun } from '../../hooks/useSelectedRun'
-import { MonitoringIcon } from './MonitoringPanel'
 import './monitoring.css'
 
 interface MonitoringLayoutProps {
@@ -25,9 +23,6 @@ export function MonitoringLayout({
   onClearScope,
   children,
 }: MonitoringLayoutProps) {
-  const runSuffix = monitoringSearch(runId, null)
-  const bothSuffix = monitoringSearch(runId, incidentId)
-
   return (
     <ApplicationShell>
       <div className="mon-page">
@@ -40,15 +35,6 @@ export function MonitoringLayout({
                 Run status, live metrics, and execution events for the selected run.
               </p>
             </div>
-            <nav className="mon-related" aria-label="Related views" role="region">
-              <span className="mon-related__label">
-                <MonitoringIcon name="link" className="mon-related__icon" />
-                Related
-              </span>
-              <Link to={`/training${runSuffix}`}>Training dashboard</Link>
-              <Link to={`/diagnosis-recovery${bothSuffix}`}>Diagnosis &amp; Recovery</Link>
-              <Link to={`/reports${bothSuffix}`}>Reports</Link>
-            </nav>
           </div>
         </header>
 
