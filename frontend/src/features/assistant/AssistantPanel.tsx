@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import GlyphMoundVoiceInput from '../../components/ui/glyph-mound-voice-input'
 import {
   createAssistantService,
   type AssistantService,
@@ -142,6 +143,12 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
     }
   }
 
+  const onVoiceTranscript = useCallback((text: string) => {
+    const transcript = text.trim()
+    if (transcript === '') return
+    setDraft((current) => (current.trim() === '' ? transcript : `${current.trim()} ${transcript}`))
+  }, [])
+
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')
 
   return (
@@ -260,6 +267,22 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
           ) : null}
         </div>
       ) : null}
+
+      <div className="as-voice" aria-label="Voice prompt">
+        <div className="as-voice__head">
+          <span className="as-msg__who">Voice prompt</span>
+          <p className="sh-muted">Tap to play a dictated prompt into the message box. Edit before sending.</p>
+        </div>
+        <GlyphMoundVoiceInput
+          variant="glyph"
+          autoPlay={false}
+          height={180}
+          phrase={asking ? 'Summarize this incident evidence and recommend the safest next recovery step.' : 'Explain why my selected run mean reward is low and what I should try next.'}
+          placeholder="Tap the key to dictate a prompt"
+          listeningLabel="Listening…"
+          onTranscript={onVoiceTranscript}
+        />
+      </div>
 
       <div className="as-compose">
         <label className="sh-field" style={{ flex: 1 }}>
