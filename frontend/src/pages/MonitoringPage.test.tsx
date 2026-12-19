@@ -71,17 +71,22 @@ afterEach(() => {
 })
 
 describe('MonitoringPage', () => {
-  it('shows both principal areas with Recent Events first in reading order', () => {
+  it('shows overview KPI stats, chart, and recent events preview', () => {
     renderPage()
 
-    const recentEventsSection = screen.getByRole('region', { name: 'Recent Events' })
     const liveStats = screen.getByRole('region', { name: 'Live Stats' })
+    const chart = screen.getByRole('region', { name: 'Comparison Charts' })
+    const recentEventsSection = screen.getByRole('region', { name: 'Recent Events' })
 
-    expect(recentEventsSection).toBeInTheDocument()
     expect(liveStats).toBeInTheDocument()
+    expect(chart).toBeInTheDocument()
+    expect(recentEventsSection).toBeInTheDocument()
 
-    // Recent Events must precede Live Stats in DOM order.
-    expect(recentEventsSection.compareDocumentPosition(liveStats)).toBe(
+    // Overview hierarchy: stats and chart come before recent events preview.
+    expect(liveStats.compareDocumentPosition(recentEventsSection)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(chart.compareDocumentPosition(recentEventsSection)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )
   })
@@ -109,7 +114,7 @@ describe('MonitoringPage', () => {
     expect(FakeSocket.instances).toHaveLength(0)
   })
 
-  it('keeps comparison charts secondary and empty rather than fabricated', () => {
+  it('keeps comparison charts empty rather than fabricated when no metrics are loaded', () => {
     renderPage()
 
     expect(screen.getByRole('region', { name: 'Comparison Charts' })).toBeInTheDocument()
@@ -141,18 +146,18 @@ describe('MonitoringPage', () => {
       socket.onmessage?.({ data: frame() })
     })
 
-    const items = within(recentEvents()).getAllByRole('listitem')
-    expect(items).toHaveLength(1)
-    // The event type is shown verbatim; categories are not guessed.
-    expect(within(items[0]).getByText('reward_observed')).toBeInTheDocument()
-    expect(within(items[0]).getByText('Unclassified')).toBeInTheDocument()
+    const rows = within(recentEvents()).getAllByRole('row')
+    // header + 1 data row
+    expect(rows).toHaveLength(2)
+    // The event type is shown verbatim.
+    expect(within(recentEvents()).getByText('reward_observed')).toBeInTheDocument()
     expect(recentEvents()).toHaveTextContent('Live window: 1 event')
 
     // A reconnect replays recent events; the same event id must not duplicate.
     act(() => {
       socket.onmessage?.({ data: frame() })
     })
-    expect(within(recentEvents()).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(recentEvents()).getAllByRole('row')).toHaveLength(2)
   })
 
   it('drops a malformed frame instead of rendering guessed event data', () => {
@@ -198,7 +203,7 @@ describe('MonitoringPage', () => {
     )
     expect(related.getByRole('link', { name: 'Reports' })).toHaveAttribute(
       'href',
-      '/reports?incidentId=inc_2',
+      '/reports?runId=run_1&incidentId=inc_2',
     )
   })
 
@@ -209,12 +214,12 @@ describe('MonitoringPage', () => {
     act(() => {
       socket.onmessage?.({ data: frame() })
     })
-    expect(within(recentEvents()).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(recentEvents()).getAllByRole('row')).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear run scope' }))
 
     expect(socket.close).toHaveBeenCalled()
     await waitFor(() => expect(screen.getByText('No run selected')).toBeInTheDocument())
-    expect(within(recentEvents()).queryAllByRole('listitem')).toHaveLength(0)
+    expect(within(recentEvents()).queryAllByRole('row')).toHaveLength(0)
   })
 })
