@@ -406,6 +406,27 @@
   flex: 1;
 }
 
+.as-voice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--bg-panel) 88%, var(--bg-input));
+}
+
+.as-voice__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.as-voice button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 @media (max-width: 640px) {
   .as-compose {
     flex-direction: column;
