@@ -239,28 +239,32 @@
   color: var(--text-primary);
 }
 
-/* ---- Tabs ------------------------------------------------------------------------------ */
+/* ---- Tabs (console-style sub-nav) ------------------------------------------------------ */
 
 .mon-tabs {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  border-bottom: 1px solid var(--border-primary);
+  gap: 0;
   min-width: 0;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-primary);
+  background: color-mix(in srgb, var(--bg-card) 35%, transparent);
 }
 
 .mon-tab {
-  padding: 10px 14px;
+  padding: 12px 14px;
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--text-secondary);
   text-decoration: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
+  white-space: nowrap;
 }
 
 .mon-tab:hover {
   color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
 }
 
 .mon-tab--active {
