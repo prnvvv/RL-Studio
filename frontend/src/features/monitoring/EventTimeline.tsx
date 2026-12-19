@@ -7,12 +7,7 @@ import { formatUtcDate, formatUtcTime } from '../../utils/datetime'
  * component accepts an explicit category and falls back to `unknown`.
  */
 export type EventCategory =
-  | 'observation'
-  | 'verification'
-  | 'diagnosis'
-  | 'recovery'
-  | 'evaluation'
-  | 'unknown'
+  'observation' | 'verification' | 'diagnosis' | 'recovery' | 'evaluation' | 'unknown'
 
 export interface TimelineEvent {
   id: string
@@ -126,7 +121,12 @@ function DetailBlock({ event }: { event: TimelineEvent }) {
   )
 }
 
-export function EventTimeline({ events, totalCount, compact = false, detailed = false }: EventTimelineProps) {
+export function EventTimeline({
+  events,
+  totalCount,
+  compact = false,
+  detailed = false,
+}: EventTimelineProps) {
   if (events.length === 0) {
     return null
   }
@@ -203,11 +203,17 @@ export function EventTimeline({ events, totalCount, compact = false, detailed = 
               <div className="mon-timeline__body">
                 <div className="mon-timeline__meta">
                   <span className="mon-timeline__category">{categoryLabel[event.category]}</span>
-                  {event.source ? <span className="mon-timeline__source">{event.source}</span> : null}
+                  {event.source ? (
+                    <span className="mon-timeline__source">{event.source}</span>
+                  ) : null}
                 </div>
                 <span className="mon-timeline__title">{event.title}</span>
                 {event.detail ? <span className="mon-timeline__detail">{event.detail}</span> : null}
-                {detailed ? <DetailBlock event={event} /> : <span className="mon-timeline__id">{event.id}</span>}
+                {detailed ? (
+                  <DetailBlock event={event} />
+                ) : (
+                  <span className="mon-timeline__id">{event.id}</span>
+                )}
               </div>
             </li>
           )
