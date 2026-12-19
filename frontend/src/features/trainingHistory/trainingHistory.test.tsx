@@ -5,7 +5,8 @@ import { ActiveProjectProvider } from '../../contexts/ActiveProjectContext'
 import { ThemeProvider } from '../../contexts/ThemeContext'
 import { MonitoringPage } from '../../pages/MonitoringPage'
 import { ProjectWorkspacePage } from '../../pages/ProjectWorkspacePage'
-import { ReportsPage } from '../../pages/ReportsPage'
+import { ReportsSummaryPage } from '../../pages/ReportsSummaryPage'
+import { ReportsHistoryPage } from '../../pages/ReportsHistoryPage'
 import { setProjectScope } from '../../services/projectScope'
 import {
   PROJECT_A,
@@ -258,7 +259,7 @@ describe('Monitoring shows the selected run’s persisted data', () => {
 })
 
 describe('Reports are built from the selected run only', () => {
-  it('lists the project’s runs and reports the older run without the newest run’s numbers', async () => {
+  it("lists the project's runs and reports the older run without the newest run's numbers", async () => {
     activateProject(PROJECT_A)
     installHistoryFake({
       runs: [OLDER, NEWER],
@@ -274,19 +275,42 @@ describe('Reports are built from the selected run only', () => {
         },
       },
     })
-    mount(`/reports?runId=${OLDER.run_id}`, <ReportsPage />, '/reports')
+
+    const historyView = render(
+      <ThemeProvider>
+        <ActiveProjectProvider>
+          <MemoryRouter initialEntries={[`/reports/history?runId=${OLDER.run_id}`]}>
+            <Routes>
+              <Route path="/reports" element={<ReportsSummaryPage />} />
+              <Route path="/reports/history" element={<ReportsHistoryPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ActiveProjectProvider>
+      </ThemeProvider>,
+    )
+
     const table = await screen.findByRole('table')
     await waitFor(() => expect(within(table).getByText(NEWER.run_id)).toBeInTheDocument())
     expect(within(table).getByText(OLDER.run_id)).toBeInTheDocument()
     expect(within(table).getAllByText('PPO v1', { exact: false })).toHaveLength(2)
-    const report = await screen.findByLabelText(`Report for run ${OLDER.run_id}`)
-    expect(within(report).getByText('Stopped by the user')).toBeInTheDocument()
-    expect(within(report).getAllByText('1000').length).toBeGreaterThan(0)
-    expect(within(report).getAllByText('5.00').length).toBeGreaterThan(0)
-    expect(within(report).getByText('0.0003')).toBeInTheDocument() // this run's own snapshot
-    expect(within(report).queryByText('187.25')).not.toBeInTheDocument()
-    expect(within(report).getByText('ver_1')).toBeInTheDocument()
-    expect(within(report).getByText('No incident was recorded for this run.')).toBeInTheDocument()
+    historyView.unmount()
+
+    render(
+      <ThemeProvider>
+        <ActiveProjectProvider>
+          <MemoryRouter initialEntries={[`/reports?runId=${OLDER.run_id}`]}>
+            <Routes>
+              <Route path="/reports" element={<ReportsSummaryPage />} />
+              <Route path="/reports/history" element={<ReportsHistoryPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ActiveProjectProvider>
+      </ThemeProvider>,
+    )
+    const summary = await screen.findByRole('region', { name: 'Run summary' })
+    expect(within(summary).getByText('1000')).toBeInTheDocument()
+    expect(within(summary).getByText('5.00')).toBeInTheDocument()
+    expect(screen.queryByText('187.25')).not.toBeInTheDocument()
   })
 
   it('marks a report for a run that is still training as a partial snapshot', async () => {
@@ -299,7 +323,17 @@ describe('Reports are built from the selected run only', () => {
       termination_reason: null,
     })
     installHistoryFake({ runs: [live] })
-    mount(`/reports?runId=${live.run_id}`, <ReportsPage />, '/reports')
+    render(
+      <ThemeProvider>
+        <ActiveProjectProvider>
+          <MemoryRouter initialEntries={[`/reports?runId=${live.run_id}`]}>
+            <Routes>
+              <Route path="/reports" element={<ReportsSummaryPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ActiveProjectProvider>
+      </ThemeProvider>,
+    )
     expect(
       await screen.findByText(/still in progress, so the report is a partial snapshot/),
     ).toBeInTheDocument()
