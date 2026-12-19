@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -122,6 +123,20 @@ def create_app(config: DatabaseConfig | None = None) -> FastAPI:
         # Local tools that treat this port as an OpenAI-compatible server probe this path.
         # RL Studio serves no models here, so answer with an empty list instead of a 404.
         return {"object": "list", "data": []}
+
+    @app.get("/api/v1/system/status", include_in_schema=False)
+    async def system_status() -> dict[str, object]:
+        # Booleans only; never expose secret values.
+        return {
+            "groq": bool(os.getenv("GROQ_API_KEY")),
+            "clerk": bool(
+                os.getenv("CLERK_SECRET_KEY")
+                or os.getenv("CLERK_PUBLISHABLE_KEY")
+                or os.getenv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY")
+                or os.getenv("VITE_CLERK_PUBLISHABLE_KEY")
+            ),
+            "websocket": True,
+        }
 
     # Every router that exposes run-owned data enforces project isolation on the server
     # (``backend/projects/scope.py``). The projects router is authorised by its own path project id.
