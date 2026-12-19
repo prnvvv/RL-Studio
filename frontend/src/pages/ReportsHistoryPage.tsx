@@ -35,7 +35,10 @@ export function ReportsHistoryPage() {
     () =>
       runs.map((run) => ({
         id: run.run_id,
-        agent: run.agent_name,
+        agent:
+          run.agent_name && run.agent_version != null
+            ? `${run.agent_name} v${run.agent_version}`
+            : run.agent_name,
         environment: run.environment_name,
         steps: run.total_timesteps === null ? null : String(run.total_timesteps),
         reward:
