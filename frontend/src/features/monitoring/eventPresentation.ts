@@ -15,18 +15,21 @@
 import type { LiveEventPayload } from '../../schemas/events'
 import type { TimelineEvent } from './EventTimeline'
 
-/** Detail sentence parts that were actually recorded for the event. */
-function recordedDetails(event: LiveEventPayload): string[] {
+function shortId(value: string): string {
+  return value.length > 12 ? `${value.slice(0, 8)}` : value
+}
+
+/** Compact summary for the overview preview (no raw UUIDs). */
+function summaryParts(event: LiveEventPayload): string[] {
   const parts: string[] = []
-  if (event.episode_id !== null) parts.push(`Episode ${event.episode_id}`)
-  if (event.timestep !== null) parts.push(`Timestep ${event.timestep}`)
-  if (event.actual_reward !== null) parts.push(`Recorded reward ${String(event.actual_reward)}`)
-  if (event.run_id.trim() !== '') parts.push(`Run ${event.run_id}`)
+  if (event.timestep !== null) parts.push(`Step ${event.timestep.toLocaleString()}`)
+  if (event.actual_reward !== null) parts.push(`Reward ${String(event.actual_reward)}`)
+  if (event.episode_id !== null) parts.push(`Episode ${shortId(event.episode_id)}`)
   return parts
 }
 
 export function liveEventToTimelineEvent(event: LiveEventPayload): TimelineEvent {
-  const detail = recordedDetails(event).join(' · ')
+  const detail = summaryParts(event).join(' · ')
 
   return {
     id: event.event_id,
@@ -34,6 +37,7 @@ export function liveEventToTimelineEvent(event: LiveEventPayload): TimelineEvent
     category: 'unknown',
     title: event.event_type,
     ...(detail === '' ? {} : { detail }),
+    raw: event,
   }
 }
 
