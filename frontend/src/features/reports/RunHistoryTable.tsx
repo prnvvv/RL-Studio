@@ -9,6 +9,8 @@ interface RunHistoryTableProps<Row> {
   getRowId: (row: Row) => string
   /** Rendered inside the table body when there are no rows, keeping the headers visible. */
   empty: ReactNode
+  onRowClick?: (row: Row) => void
+  rowAriaLabel?: (row: Row) => string
 }
 
 /**
@@ -23,6 +25,8 @@ export function RunHistoryTable<Row>({
   rows,
   getRowId,
   empty,
+  onRowClick,
+  rowAriaLabel,
 }: RunHistoryTableProps<Row>) {
   const cellClass = (column: DataTableColumn<Row>) =>
     [
@@ -59,7 +63,23 @@ export function RunHistoryTable<Row>({
             </tr>
           ) : (
             rows.map((row) => (
-              <tr key={getRowId(row)}>
+              <tr
+                key={getRowId(row)}
+                className={onRowClick ? 'rp-row rp-row--clickable' : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onRowClick(row)
+                        }
+                      }
+                    : undefined
+                }
+                tabIndex={onRowClick ? 0 : undefined}
+                aria-label={onRowClick ? rowAriaLabel?.(row) : undefined}
+              >
                 {columns.map((column) => (
                   <td
                     key={column.id}

@@ -9,7 +9,11 @@ import { MonitoringPage } from '../pages/MonitoringPage'
 import { MonitoringEventsPage } from '../pages/MonitoringEventsPage'
 import { MonitoringVerificationPage } from '../pages/MonitoringVerificationPage'
 import { DiagnosisRecoveryPage } from '../pages/DiagnosisRecoveryPage'
-import { ReportsPage } from '../pages/ReportsPage'
+import { ReportsSummaryPage } from '../pages/ReportsSummaryPage'
+import { ReportsEvaluationsPage } from '../pages/ReportsEvaluationsPage'
+import { ReportsConfigPage } from '../pages/ReportsConfigPage'
+import { ReportsArtifactsPage } from '../pages/ReportsArtifactsPage'
+import { ReportsHistoryPage } from '../pages/ReportsHistoryPage'
 import { RunDetailPage } from '../pages/RunDetailPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
@@ -32,7 +36,11 @@ export function AppRouter() {
         <Route path="/monitoring/events" element={<MonitoringEventsPage />} />
         <Route path="/monitoring/verification" element={<MonitoringVerificationPage />} />
         <Route path="/diagnosis-recovery" element={<DiagnosisRecoveryPage />} />
-        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/reports" element={<ReportsSummaryPage />} />
+        <Route path="/reports/evaluations" element={<ReportsEvaluationsPage />} />
+        <Route path="/reports/config" element={<ReportsConfigPage />} />
+        <Route path="/reports/artifacts" element={<ReportsArtifactsPage />} />
+        <Route path="/reports/history" element={<ReportsHistoryPage />} />
         <Route path="/reports/:runId" element={<RunDetailPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
