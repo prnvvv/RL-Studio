@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatUtcDate, formatUtcTime } from '../../utils/datetime'
 
 /**
@@ -6,7 +7,12 @@ import { formatUtcDate, formatUtcTime } from '../../utils/datetime'
  * component accepts an explicit category and falls back to `unknown`.
  */
 export type EventCategory =
-  'observation' | 'verification' | 'diagnosis' | 'recovery' | 'evaluation' | 'unknown'
+  | 'observation'
+  | 'verification'
+  | 'diagnosis'
+  | 'recovery'
+  | 'evaluation'
+  | 'unknown'
 
 export interface TimelineEvent {
   id: string
@@ -21,6 +27,8 @@ export interface TimelineEvent {
   detail?: string
   /** Source component or detector name, when recorded. */
   source?: string
+  /** Raw payload for detailed inspection (JSON-serializable). */
+  raw?: unknown
 }
 
 const categoryLabel: Record<EventCategory, string> = {
@@ -77,172 +85,136 @@ interface EventTimelineProps {
   events: TimelineEvent[]
   /** Total number of recorded events, when larger than `events` (bounded window). */
   totalCount?: number
+  /** Compact preview: hide raw UUIDs and long metadata. */
+  compact?: boolean
+  /** Detailed view: show expandable raw payload/UUID rows. */
+  detailed?: boolean
 }
 
-export function EventTimeline({ events, totalCount }: EventTimelineProps) {
+function shortTime(timestamp: string | null): { time: string; date: string | null } {
+  if (timestamp === null) return { time: 'Not recorded', date: null }
+  return {
+    time: formatUtcTime(timestamp) ?? 'Invalid time',
+    date: formatUtcDate(timestamp),
+  }
+}
+
+function DetailBlock({ event }: { event: TimelineEvent }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mon-event__details">
+      <button
+        type="button"
+        className="mon-event__details-toggle"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        {open ? 'Hide details' : 'Details'}
+      </button>
+      {open ? (
+        <div className="mon-event__raw">
+          <div className="mon-event__raw-row">
+            <span className="mon-event__raw-key">Event ID</span>
+            <code className="mon-event__raw-value">{event.id}</code>
+          </div>
+          {event.raw === undefined ? null : (
+            <pre className="mon-event__payload">{JSON.stringify(event.raw, null, 2)}</pre>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export function EventTimeline({ events, totalCount, compact = false, detailed = false }: EventTimelineProps) {
   if (events.length === 0) {
     return null
   }
 
+  if (compact) {
+    return (
+      <div className="mon-event-table-wrap">
+        <table className="mon-event-table" aria-label="Recent execution events">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Type</th>
+              <th scope="col">Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((event) => {
+              const { time } = shortTime(event.timestamp)
+              return (
+                <tr key={event.id}>
+                  <td className="mon-event-table__time">
+                    {event.timestamp === null ? (
+                      <span className="mon-muted">Not recorded</span>
+                    ) : (
+                      <time dateTime={event.timestamp}>{time}</time>
+                    )}
+                  </td>
+                  <td className="mon-event-table__type">
+                    <span className="mon-event-table__type-pill">{event.title}</span>
+                  </td>
+                  <td className="mon-event-table__summary">{event.detail ?? '—'}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        {totalCount !== undefined && totalCount > events.length ? (
+          <p className="mon-hint" style={{ marginTop: 'var(--space-3)' }}>
+            Showing {events.length} of {totalCount} recorded events.
+          </p>
+        ) : null}
+      </div>
+    )
+  }
+
   return (
     <div>
-      <ol
-        aria-label="Recorded execution events, most recent first"
-        style={{ listStyle: 'none', margin: 0, padding: 0 }}
-      >
+      <ol className="mon-timeline" aria-label="Recorded execution events, most recent first">
         {events.map((event, index) => {
-          const time = event.timestamp === null ? null : formatUtcTime(event.timestamp)
-          const date = event.timestamp === null ? null : formatUtcDate(event.timestamp)
+          const { time, date } = shortTime(event.timestamp)
 
           return (
             <li
               key={event.id}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '58px 12px minmax(0, 1fr)',
-                gap: 'var(--space-3)',
-                padding: 'var(--space-3) 0',
-                borderTop: index === 0 ? 'none' : '1px solid var(--border-secondary)',
-              }}
+              className="mon-timeline__item"
+              style={{ borderTop: index === 0 ? 'none' : undefined }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+              <div className="mon-timeline__time">
                 {event.timestamp === null ? (
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '10px',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    Not recorded
-                  </span>
+                  <span className="mon-muted">Not recorded</span>
                 ) : (
-                  <time
-                    dateTime={event.timestamp}
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 'var(--text-xs)',
-                      color: 'var(--text-secondary)',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {time ?? 'Invalid time'}
+                  <time dateTime={event.timestamp} className="mon-timeline__clock">
+                    {time}
                   </time>
                 )}
-                {date ? (
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '10px',
-                      color: 'var(--text-muted)',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {date}
-                  </span>
-                ) : null}
+                {date ? <span className="mon-timeline__date">{date}</span> : null}
               </div>
 
-              <div
-                aria-hidden="true"
-                style={{
-                  position: 'relative',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  paddingTop: '3px',
-                }}
-              >
-                {index !== events.length - 1 ? (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '14px',
-                      bottom: '-13px',
-                      width: '1px',
-                      background: 'var(--border-primary)',
-                    }}
-                  />
-                ) : null}
+              <div className="mon-timeline__rail" aria-hidden="true">
+                {index !== events.length - 1 ? <span className="mon-timeline__line" /> : null}
                 <CategoryMarker category={event.category} />
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'baseline',
-                    gap: 'var(--space-2)',
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      color: 'var(--text-muted)',
-                      fontFamily: 'var(--font-sans)',
-                    }}
-                  >
-                    {categoryLabel[event.category]}
-                  </span>
-                  {event.source ? (
-                    <span
-                      style={{
-                        fontSize: '10px',
-                        color: 'var(--text-muted)',
-                        fontFamily: 'var(--font-mono)',
-                      }}
-                    >
-                      {event.source}
-                    </span>
-                  ) : null}
+              <div className="mon-timeline__body">
+                <div className="mon-timeline__meta">
+                  <span className="mon-timeline__category">{categoryLabel[event.category]}</span>
+                  {event.source ? <span className="mon-timeline__source">{event.source}</span> : null}
                 </div>
-                <span
-                  style={{
-                    fontSize: 'var(--text-sm)',
-                    color: 'var(--text-primary)',
-                    fontFamily: 'var(--font-sans)',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {event.title}
-                </span>
-                {event.detail ? (
-                  <span
-                    style={{
-                      fontSize: 'var(--text-xs)',
-                      color: 'var(--text-secondary)',
-                      fontFamily: 'var(--font-sans)',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {event.detail}
-                  </span>
-                ) : null}
-                <span
-                  style={{
-                    fontSize: '10px',
-                    color: 'var(--text-muted)',
-                    fontFamily: 'var(--font-mono)',
-                  }}
-                >
-                  {event.id}
-                </span>
+                <span className="mon-timeline__title">{event.title}</span>
+                {event.detail ? <span className="mon-timeline__detail">{event.detail}</span> : null}
+                {detailed ? <DetailBlock event={event} /> : <span className="mon-timeline__id">{event.id}</span>}
               </div>
             </li>
           )
         })}
       </ol>
       {totalCount !== undefined && totalCount > events.length ? (
-        <p
-          style={{
-            margin: 'var(--space-3) 0 0 0',
-            fontSize: 'var(--text-xs)',
-            color: 'var(--text-muted)',
-            fontFamily: 'var(--font-sans)',
-          }}
-        >
+        <p className="mon-hint" style={{ marginTop: 'var(--space-3)' }}>
           Showing {events.length} of {totalCount} recorded events.
         </p>
       ) : null}
