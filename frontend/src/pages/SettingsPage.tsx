@@ -3,6 +3,7 @@ import { ApplicationShell } from '../components/layout/ApplicationShell'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Panel } from '../components/ui/Panel'
 import { AppearanceSection } from '../features/settings/AppearanceSection'
+import { SystemStatusStrip } from '../features/settings/SystemStatusStrip'
 import {
   resolveSection,
   settingsSections,
@@ -21,6 +22,10 @@ export function SettingsPage() {
           title="Settings"
           description="Application preferences. Only settings with a real, supported effect are listed."
         />
+
+        <Panel title="Runtime status" description="Read-only service availability. No secrets are shown.">
+          <SystemStatusStrip />
+        </Panel>
 
         <div className="settings-layout">
           <nav aria-label="Settings sections" className="settings-nav">
