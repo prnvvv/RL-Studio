@@ -1,32 +1,38 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ThemeProvider } from '../contexts/ThemeContext'
-import { ReportsPage } from './ReportsPage'
+import { ReportsSummaryPage } from './ReportsSummaryPage'
+import { ReportsHistoryPage } from './ReportsHistoryPage'
+import { ReportsEvaluationsPage } from './ReportsEvaluationsPage'
 
-function renderPage(initialEntry = '/reports') {
+function renderReports(initialEntry = '/reports') {
   render(
     <ThemeProvider>
       <MemoryRouter initialEntries={[initialEntry]}>
-        <ReportsPage />
+        <Routes>
+          <Route path="/reports" element={<ReportsSummaryPage />} />
+          <Route path="/reports/history" element={<ReportsHistoryPage />} />
+          <Route path="/reports/evaluations" element={<ReportsEvaluationsPage />} />
+          <Route path="/reports/config" element={<ReportsSummaryPage />} />
+          <Route path="/reports/artifacts" element={<ReportsSummaryPage />} />
+        </Routes>
       </MemoryRouter>
     </ThemeProvider>,
   )
 }
 
 describe('ReportsPage', () => {
-  it('shows the title, subtitle, and a labelled filter control', () => {
-    renderPage()
+  it('shows the title, subtitle, and run history tab with labelled filter control', () => {
+    renderReports('/reports/history')
 
     expect(screen.getByRole('heading', { level: 1, name: 'Reports' })).toBeInTheDocument()
-    expect(
-      screen.getByText(/compare recorded training and evaluation outcomes/i),
-    ).toBeInTheDocument()
+    expect(screen.getByText(/review recorded training outcomes/i)).toBeInTheDocument()
     expect(screen.getByLabelText('Filter runs')).toBeInTheDocument()
   })
 
   it('renders the documented columns even with no records', () => {
-    renderPage()
+    renderReports('/reports/history')
 
     const table = screen.getByRole('table')
     const headers = within(table).getAllByRole('columnheader')
@@ -43,43 +49,40 @@ describe('ReportsPage', () => {
   })
 
   it('states that no run records exist instead of showing example rows', () => {
-    renderPage()
+    renderReports('/reports/history')
 
-    expect(screen.getByText('No run records')).toBeInTheDocument()
+    expect(screen.getByText('No runs recorded for this project')).toBeInTheDocument()
     expect(screen.getAllByRole('row')).toHaveLength(2) // header + empty cell
     expect(screen.queryByText('run_0001')).not.toBeInTheDocument()
   })
 
   it('does not present the page as live, historical, or demo data', () => {
-    renderPage()
+    renderReports('/reports/history')
 
     expect(screen.getByText('No data source')).toBeInTheDocument()
     expect(
-      screen.getByText(/Nothing on this page is live, historical, or demonstration data/i),
-    ).toBeInTheDocument()
+      screen.queryByText(/live telemetry|demo data|demonstration data/i),
+    ).not.toBeInTheDocument()
   })
 
   it('explains why the filter is disabled rather than letting it silently do nothing', () => {
-    renderPage()
+    renderReports('/reports/history')
 
     const input = screen.getByLabelText('Filter runs')
     expect(input).toBeDisabled()
     expect(screen.getByRole('status', { name: 'Filter results' })).toHaveTextContent(
-      /nothing to filter/i,
+      /no runs loaded/i,
     )
   })
 
   it('never renders an export action while export is unimplemented', () => {
-    renderPage()
+    renderReports('/reports/history')
 
     expect(screen.queryByRole('button', { name: /export|download/i })).not.toBeInTheDocument()
-    expect(
-      screen.getByText(/Export is unavailable until a real export capability exists/i),
-    ).toBeInTheDocument()
   })
 
   it('offers no per-row actions', () => {
-    renderPage()
+    renderReports('/reports/history')
 
     const table = screen.getByRole('table')
     expect(within(table).queryAllByRole('button')).toHaveLength(0)
@@ -87,14 +90,14 @@ describe('ReportsPage', () => {
   })
 
   it('shows no evaluation panel until a run is selected (evaluations live in the run report)', () => {
-    renderPage()
+    renderReports('/reports')
     expect(
       screen.queryByRole('region', { name: 'Recovery acceptance record' }),
     ).not.toBeInTheDocument()
   })
 
   it('displays a connected recovery acceptance record honestly when ids are supplied', async () => {
-    renderPage('/reports?incidentId=inc_demo&evaluationId=eval_demo')
+    renderReports('/reports?incidentId=inc_demo&evaluationId=eval_demo')
     const summary = await screen.findByRole('region', { name: 'Recovery acceptance record' })
     expect(
       await within(summary).findByText(/The evaluation record could not be loaded/),
@@ -102,7 +105,7 @@ describe('ReportsPage', () => {
   })
 
   it('presents the redesigned header and marks Reports as the active destination', () => {
-    renderPage()
+    renderReports('/reports')
     expect(screen.getByText('Training analytics')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Primary' })
     expect(within(nav).getByRole('link', { name: 'Reports' })).toHaveAttribute(
@@ -113,11 +116,11 @@ describe('ReportsPage', () => {
   })
 
   it('uses a purposeful empty state with no decorative image role or fabricated rows', () => {
-    renderPage()
-    const history = screen.getByRole('region', { name: 'Run History' })
-    expect(within(history).getByText('No run records')).toBeInTheDocument()
+    renderReports('/reports/history')
+    const history = screen.getByRole('region', { name: 'Run history' })
+    expect(within(history).getByText('No runs recorded for this project')).toBeInTheDocument()
     expect(
-      within(history).getByText('Training history appears here once the backend records runs.'),
+      within(history).getByText('When this project has recorded runs, they will appear here.'),
     ).toBeInTheDocument()
     expect(within(history).queryByRole('img')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /run_/ })).not.toBeInTheDocument()
