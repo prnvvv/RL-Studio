@@ -35,7 +35,7 @@ describe('liveEventToTimelineEvent', () => {
 
   it('composes detail text only from recorded fields', () => {
     expect(liveEventToTimelineEvent(event()).detail).toBe(
-      'Episode episode_1 · Timestep 10 · Recorded reward 25 · Run run_1',
+      'Step 10 · Reward 25 · Episode episode_1',
     )
   })
 
@@ -44,14 +44,14 @@ describe('liveEventToTimelineEvent', () => {
       event({ episode_id: null, timestep: null, actual_reward: null }),
     )
 
-    expect(presented.detail).toBe('Run run_1')
-    expect(presented.detail).not.toMatch(/0/)
+    expect(presented.detail).toBeUndefined()
+    expect(JSON.stringify(presented)).not.toMatch(/\b0\b/)
   })
 
   it('renders a recorded zero reward as a real value', () => {
     const presented = liveEventToTimelineEvent(event({ actual_reward: 0 }))
 
-    expect(presented.detail).toContain('Recorded reward 0')
+    expect(presented.detail).toContain('Reward 0')
   })
 
   it('claims no source component the stream did not send', () => {
