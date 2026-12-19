@@ -34,9 +34,7 @@ describe('liveEventToTimelineEvent', () => {
   })
 
   it('composes detail text only from recorded fields', () => {
-    expect(liveEventToTimelineEvent(event()).detail).toBe(
-      'Step 10 · Reward 25 · Episode episode_1',
-    )
+    expect(liveEventToTimelineEvent(event()).detail).toBe('Step 10 · Reward 25 · Episode episode_1')
   })
 
   it('omits missing fields instead of presenting them as zero', () => {
