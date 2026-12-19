@@ -129,6 +129,11 @@ export function ReportsSummaryPage() {
           </MonitoringPanel>
 
           <MonitoringPanel title="Audit status" icon="history">
+            {run.active ? (
+              <p className="sh-muted" style={{ marginTop: 0 }}>
+                This run is still in progress, so the report is a partial snapshot.
+              </p>
+            ) : null}
             <div className="rp-audit-strip" aria-label="Audit status summary">
               <div className="rp-audit-strip__item">
                 <span className="rp-audit-strip__label">Verification</span>
