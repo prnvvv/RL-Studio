@@ -6,6 +6,8 @@ import { StudioPage } from '../pages/StudioPage'
 import { ProjectsPage } from '../pages/ProjectsPage'
 import { ProjectWorkspacePage } from '../pages/ProjectWorkspacePage'
 import { MonitoringPage } from '../pages/MonitoringPage'
+import { MonitoringEventsPage } from '../pages/MonitoringEventsPage'
+import { MonitoringVerificationPage } from '../pages/MonitoringVerificationPage'
 import { DiagnosisRecoveryPage } from '../pages/DiagnosisRecoveryPage'
 import { ReportsPage } from '../pages/ReportsPage'
 import { RunDetailPage } from '../pages/RunDetailPage'
@@ -27,6 +29,8 @@ export function AppRouter() {
         {/* The old standalone training page is retired; the Studio workspace is where training runs. */}
         <Route path="/training" element={<Navigate to="/studio?view=training" replace />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/monitoring/events" element={<MonitoringEventsPage />} />
+        <Route path="/monitoring/verification" element={<MonitoringVerificationPage />} />
         <Route path="/diagnosis-recovery" element={<DiagnosisRecoveryPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/reports/:runId" element={<RunDetailPage />} />
