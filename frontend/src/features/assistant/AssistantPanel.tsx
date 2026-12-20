@@ -24,7 +24,28 @@ const SUGGESTIONS = [
   'What should I try next to improve a low mean reward?',
 ]
 
+const COMMANDS = [
+  { command: '/show-rewards', prompt: 'Show the recorded reward trend and explain what changed.' },
+  { command: '/list-faults', prompt: 'List recorded faults or anomalies for this run.' },
+  { command: '/explain-incident', prompt: 'Explain this incident from its recorded evidence.' },
+  { command: '/summarize-run', prompt: 'Summarize why this run succeeded or failed using recorded metrics and events.' },
+] as const
+
 const MAX_STORED = 40
+
+function commandText(
+  prompt: string,
+  projectId: string | null,
+  runId: string | null,
+  incidentId: string | null,
+): string {
+  const scope = [
+    `project ${projectId ?? 'none'}`,
+    `run ${runId ?? 'none'}`,
+    `incident ${incidentId ?? 'none'}`,
+  ].join('; ')
+  return `${prompt} Recorded scope: ${scope}. Use only recorded data; state what is unavailable.`
+}
 
 function storageKey(projectId: string | null): string {
   return `rl-studio.assistant.${projectId ?? 'none'}`
@@ -85,6 +106,15 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
   }, [messages, pending])
 
   useEffect(() => () => controllerRef.current?.abort(), [])
+
+  useEffect(() => {
+    if (!listening) return
+    const onEsc = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setListening(false)
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [listening])
 
   const asking = investigator && incidentId !== null ? incidentId : null
 
@@ -200,7 +230,15 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
       <div className="as-log" ref={logRef} role="log" aria-live="polite" aria-label="Conversation">
         {messages.length === 0 ? (
           <div className="as-empty">
-            <p className="sh-muted">Ask about RL, PPO, metrics, verification, diagnosis, or recovery.</p>
+            <div className="as-empty__hero">
+              <div className="as-empty__mark" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <p className="as-empty__title">RL Studio Assistant</p>
+              <p className="as-empty__sub">Project-scoped help for training, metrics, verification, diagnosis, and recovery.</p>
+            </div>
             <div className="as-suggestions">
               {SUGGESTIONS.map((s) => (
                 <button key={s} type="button" className="as-suggestion" onClick={() => void send(s)}>
@@ -279,7 +317,22 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
                 />
               </label>
               <div className="as-composer__bar">
-                <span className="as-composer__hint">Enter to send · Shift+Enter for line</span>
+                <div className="as-composer__hint-row">
+                  <span className="as-composer__hint">Enter to send · Shift+Enter for line</span>
+                  <div className="as-commands-inline" aria-label="Quick commands">
+                    {COMMANDS.map((item) => (
+                      <button
+                        key={item.command}
+                        type="button"
+                        className="as-command"
+                        title={item.prompt}
+                        onClick={() => setDraft(commandText(item.prompt, projectId, runId, asking))}
+                      >
+                        {item.command}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="as-composer__actions">
                   <button
                     type="button"
@@ -354,7 +407,7 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
         </div>
       </BorderBeam>
 
-      <p className="as-disclaimer">Advisory only — verification verdicts come from the deterministic engine.</p>
+      <p className="as-disclaimer">Advisory only · Project-scoped assistant · Verification verdicts come from the deterministic engine.</p>
     </div>
   )
 }

@@ -172,7 +172,7 @@
   align-items: center;
   gap: 10px;
   color: var(--ls-text);
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 500;
   letter-spacing: -0.01em;
   text-decoration: none;
@@ -186,7 +186,7 @@
 
 .ls-nav__tagline {
   font-family: var(--ls-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--ls-faint);
@@ -201,7 +201,7 @@
 
 .ls-nav__link {
   color: var(--ls-dim);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   text-decoration: none;
   transition: color 0.2s ease;
 }
@@ -222,7 +222,7 @@
   padding: 0 24px;
   border-radius: 999px;
   font-family: var(--ls-sans);
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 500;
   letter-spacing: -0.005em;
   text-decoration: none;
@@ -237,7 +237,7 @@
   height: 36px;
   padding: 0 18px;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .ls-pill--solid {
@@ -293,7 +293,7 @@
   gap: 0 0.6em;
   margin: 0;
   font-family: var(--ls-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--ls-dim);
@@ -386,7 +386,7 @@
   left: 0;
   bottom: -22px;
   font-family: var(--ls-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   color: var(--ls-dim);
   pointer-events: none;
@@ -458,7 +458,7 @@
 
 .ls-strip__label {
   font-family: var(--ls-mono);
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--ls-dim);
@@ -533,7 +533,7 @@
 .ls-overview__card h3 {
   margin: 0;
   font-family: var(--ls-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 400;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -544,13 +544,13 @@
   margin: 0;
   flex: 1;
   color: var(--ls-dim);
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.6;
 }
 
 .ls-overview__link {
   color: var(--ls-text);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   text-decoration: underline;
   text-decoration-color: var(--ls-hair);
   text-underline-offset: 4px;
@@ -614,7 +614,7 @@
   }
 
   .ls-strip__label {
-    font-size: 9px;
+    font-size: var(--text-xs);
     letter-spacing: 0.16em;
   }
 }

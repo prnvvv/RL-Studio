@@ -38,13 +38,25 @@ describe('AppearanceSection', () => {
     expect(window.localStorage.getItem('self-healing-rl-studio-theme')).toBe('light')
   })
 
-  it('does not offer a theme option the application cannot render', () => {
+  it('offers only themes the application can render', () => {
     renderSection()
 
     const radios = screen.getAllByRole('radio')
-    expect(radios.map((radio) => radio.getAttribute('value'))).toEqual(['dark', 'light'])
-    // No "system" or "high contrast" option is invented.
-    expect(screen.queryByRole('radio', { name: /system|contrast/i })).not.toBeInTheDocument()
+    expect(radios.map((radio) => radio.getAttribute('value'))).toEqual([
+      'dark',
+      'light',
+      'high-contrast',
+    ])
+    expect(screen.queryByRole('radio', { name: /system/i })).not.toBeInTheDocument()
+  })
+
+  it('applies the high-contrast theme to the document root and persists it', () => {
+    renderSection()
+
+    fireEvent.click(screen.getByRole('radio', { name: /^High contrast/ }))
+
+    expect(document.documentElement).toHaveAttribute('data-theme', 'high-contrast')
+    expect(window.localStorage.getItem('self-healing-rl-studio-theme')).toBe('high-contrast')
   })
 
   it('is reachable and operable from the keyboard', () => {

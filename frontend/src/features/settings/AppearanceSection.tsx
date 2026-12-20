@@ -11,6 +11,11 @@ const options = [
     label: 'Light',
     description: 'Soft light-grey surfaces with near-black text. Same layout and density.',
   },
+  {
+    value: 'high-contrast',
+    label: 'High contrast',
+    description: 'Pure black surfaces, white text and white borders. Meets WCAG AAA contrast.',
+  },
 ] as const
 
 /**

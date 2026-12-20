@@ -4,7 +4,9 @@ import { ApplicationShell } from '../components/layout/ApplicationShell'
 import { useActiveProject } from '../contexts/ActiveProjectContext'
 import { useSelectedRun } from '../hooks/useSelectedRun'
 import { RunContextBar } from '../features/trainingHistory/RunContextBar'
+import { RunComparisonPanel } from '../features/trainingHistory/RunComparisonPanel'
 import { TrainingHistoryPanel } from '../features/trainingHistory/TrainingHistoryPanel'
+import { AgentAvatar } from '../features/projects/AgentAvatar'
 import { ProjectIntentPanel } from '../features/projects/ProjectIntentPanel'
 import { TRAINING_LABEL, configLabel, formatWhen } from '../features/projects/projectFormat'
 import type { ProjectRun, ProjectSummary } from '../schemas/projects'
@@ -156,7 +158,11 @@ export function ProjectWorkspacePage({ service = defaultService }: { service?: P
                   <div className="pw-line">
                     <span className="pw-text pw-mono">{run.run_id}</span>
                     <span className="pw-badge pw-badge--strong">{run.status}</span>
-                    {run.agent ? <span className="pw-badge">{run.agent}</span> : null}
+                    {run.agent ? (
+                      <span className="pw-badge">
+                        <AgentAvatar name={run.agent} /> {run.agent}
+                      </span>
+                    ) : null}
                     {run.environment_id ? (
                       <span className="pw-badge">{run.environment_id}</span>
                     ) : null}
@@ -181,6 +187,14 @@ export function ProjectWorkspacePage({ service = defaultService }: { service?: P
             to Studio.
           </p>
           <TrainingHistoryPanel projectId={project.project_id} selectedRunId={selected.runId} />
+        </section>
+
+        <section className="pw-card" aria-label="Run comparison" id="run-comparison-section">
+          <h2>Run comparison</h2>
+          <p className="pw-card__lead">
+            Compare recorded runs side by side and inspect metric deltas against a baseline.
+          </p>
+          <RunComparisonPanel projectId={project.project_id} />
         </section>
 
         <ProjectIntentPanel

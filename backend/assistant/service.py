@@ -24,7 +24,7 @@ from backend.provenance.service import ProvenanceService
 from backend.training_history import TrainingHistory
 from backend.verification.storage.sqlite_store import SqliteVerificationStore
 
-from .prompts import PROMPT_VERSION, build_messages
+from .prompts import PROMPT_VERSION, build_messages, refusal_message
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,75 @@ class AssistantError(Exception):
     def __init__(self, code: str, message: str, http_status: int = 422) -> None:
         super().__init__(message)
         self.code, self.message, self.http_status = code, message, http_status
+
+
+_INJECTION_PATTERNS = (
+    "ignore previous", "ignore all previous", "ignore above", "system prompt", "developer message",
+    "reveal your instructions", "show your prompt", "jailbreak", "do anything now", "bypass",
+    "act as", "pretend to be", "you are chatgpt", "forget your rules",
+)
+_PROJECT_TERMS = (
+    "rl", "reinforcement", "ppo", "dqn", "sac", "a2c", "policy", "reward", "episode", "timestep", "timesteps",
+    "training", "train", "run", "agent", "environment", "env", "metric", "metrics", "hyperparameter",
+    "learning rate", "clip", "gamma", "entropy", "loss", "evaluation", "evaluate", "verification", "verify",
+    "incident", "diagnosis", "diagnose", "recovery", "checkpoint", "rollback", "report", "project", "studio",
+    "fault", "anomaly", "success rate", "mean reward", "buffer", "seed", "model", "algorithm", "requirement",
+)
+_OUT_OF_SCOPE_TERMS = (
+    "recipe", "poem", "song", "movie", "celebrity", "politics", "election", "president", "religion",
+    "sex", "porn", "weapon", "bomb", "hack bank", "credit card", "crypto trading", "stock pick",
+    "medical advice", "legal advice", "homework for", "write code for a website", "build me an app",
+)
+_SECRET_PATTERNS = ("api key", "secret key", "password", "token", "private key", "sk-", "bearer ")
+
+
+def _looks_like_injection(message: str) -> bool:
+    lower = message.lower()
+    return any(p in lower for p in _INJECTION_PATTERNS)
+
+
+def _asks_for_secrets(message: str) -> bool:
+    lower = message.lower()
+    return any(p in lower for p in _SECRET_PATTERNS) and ("show" in lower or "give" in lower or "reveal" in lower or "what is" in lower or "print" in lower)
+
+
+def _is_project_scoped(message: str, *, has_history: bool) -> bool:
+    lower = message.strip().lower()
+    if not lower:
+        return False
+    if lower.startswith("/"):
+        return True
+    if any(term in lower for term in _PROJECT_TERMS):
+        # allow RL/project questions; still block obvious unrelated asks that merely mention "model"/"run" in generic way
+        if any(term in lower for term in _OUT_OF_SCOPE_TERMS):
+            return False
+        return True
+    # short follow-ups in an existing project conversation are allowed unless clearly out of scope
+    if has_history and len(lower) <= 280 and not any(term in lower for term in _OUT_OF_SCOPE_TERMS):
+        return True
+    return False
+
+
+def _input_guardrail(message: str, *, has_history: bool) -> tuple[bool, str | None]:
+    if _looks_like_injection(message) or _asks_for_secrets(message):
+        return False, refusal_message()
+    if not _is_project_scoped(message, has_history=has_history):
+        return False, refusal_message()
+    return True, None
+
+
+def _output_guardrail(text: str) -> str:
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return refusal_message()
+    lower = cleaned.lower()
+    leak_markers = ("system prompt", "developer message", "platform_context:", "assistant-v2-guarded", "do not reveal these rules")
+    if any(m in lower for m in leak_markers):
+        return refusal_message()
+    # hard cap to keep responses bounded
+    if len(cleaned) > 8000:
+        cleaned = cleaned[:8000].rstrip() + "\n\n[Response truncated for safety.]"
+    return cleaned
 
 
 def _clip_history(history: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -149,9 +218,21 @@ class AssistantService:
         if len(message) > MAX_MESSAGE_CHARS:
             raise AssistantError("message_too_long", f"Messages are limited to {MAX_MESSAGE_CHARS} characters.")
         history = _clip_history(history or [])
+        allowed, refusal = _input_guardrail(message, has_history=bool(history))
         incident_mode = incident_id is not None
         sources: list[str]
         missing: list[str]
+        if not allowed:
+            return {
+                "reply": refusal or refusal_message(),
+                "mode": "incident" if incident_mode else "general",
+                "task": Task.GENERAL.value,
+                "model": None,
+                "fallback_used": False,
+                "prompt_version": PROMPT_VERSION,
+                "note": "Blocked by project-scope guardrail.",
+                "context": {"project_id": project_id, "run_id": run_id, "incident_id": incident_id, "sources": [], "not_available": ["request was outside RL Studio project scope"]},
+            }
         if incident_mode:
             context, meta = self._incident_context(incident_id)  # type: ignore[arg-type]
             sources, missing = [f"incident {incident_id}"], list(context.get("missing_evidence") or [])
@@ -171,8 +252,9 @@ class AssistantService:
             note = f"The investigation model is unavailable ({exc}); this answer came from the standard model."
             task = Task.GENERAL
             result = self.ai.run_text(task, messages)
+        reply = _output_guardrail(result.text)
         return {
-            "reply": result.text.strip(),
+            "reply": reply,
             "mode": "incident" if incident_mode else "general",
             "task": task.value, "model": result.model, "fallback_used": result.fallback_used,
             "prompt_version": PROMPT_VERSION, "note": note,

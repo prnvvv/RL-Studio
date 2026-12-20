@@ -9,7 +9,7 @@
 
 .app-main {
   width: 100%;
-  max-width: var(--page-max);
+  max-width: var(--app-content-width, var(--page-max));
   margin: 0 auto;
   padding: 40px 28px 96px;
 }
@@ -28,7 +28,7 @@
 .page-eyebrow {
   margin: 0 0 8px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -52,7 +52,7 @@
 .page-sub {
   margin: 12px 0 0;
   max-width: 62ch;
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.65;
   color: var(--text-secondary);
 }
@@ -73,7 +73,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--text-primary);
-  font-size: 13.5px;
+  font-size: var(--text-base);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -134,7 +134,7 @@ a.card:hover,
 
 .card__title {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text-primary);
@@ -143,7 +143,7 @@ a.card:hover,
 
 .card__body {
   margin: 0;
-  font-size: 13.5px;
+  font-size: var(--text-base);
   line-height: 1.6;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
@@ -164,7 +164,7 @@ a.card:hover,
   border: 1px solid var(--border-primary);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
   color: var(--text-secondary);
   white-space: nowrap;
@@ -197,7 +197,7 @@ a.card:hover,
 .empty p {
   margin: 0;
   max-width: 58ch;
-  font-size: 14px;
+  font-size: var(--text-base);
   line-height: 1.65;
   color: var(--text-secondary);
 }
