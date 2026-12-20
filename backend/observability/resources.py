@@ -1,8 +1,9 @@
 """Low-overhead, process-local resource sampling with honest unavailability.
 
-CPU and RAM describe the RL Studio process. GPU figures come from ``nvidia-smi``
-only when the tool reports real measurements; absent hardware is reported as
-unavailable, never as zero percent.
+CPU and RAM describe the RL Studio process. GPU figures are opt-in via
+``RL_STUDIO_GPU_SAMPLER=auto`` because ``nvidia-smi`` can block for seconds on
+some drivers; absent or disabled hardware is reported as unavailable, never as
+zero percent.
 """
 
 from __future__ import annotations
@@ -154,7 +155,7 @@ def _memory() -> tuple[int, int, str]:
 
 
 def _gpu() -> tuple[bool, int, float | None, float | None, dict[str, Any]]:
-    if os.getenv("RL_STUDIO_GPU_SAMPLER", "auto").strip().lower() in {"off", "disabled", "none"}:
+    if os.getenv("RL_STUDIO_GPU_SAMPLER", "off").strip().lower() in {"off", "disabled", "none"}:
         return False, 0, None, None, {"reason": "disabled_by_configuration"}
     executable = shutil.which("nvidia-smi")
     if executable is None:

@@ -102,6 +102,18 @@ def test_logs_are_redacted_filtered_and_pageable(database: Database) -> None:
     assert service.get_log(log_id, "other") is None
 
 
+def test_gpu_sampling_is_opt_in_to_keep_the_training_loop_non_blocking(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RL_STUDIO_GPU_SAMPLER", raising=False)
+
+    def forbidden_lookup(_executable: str) -> str:
+        raise AssertionError("nvidia-smi must not be queried by default")
+
+    monkeypatch.setattr("backend.observability.resources.shutil.which", forbidden_lookup)
+    snapshot = sample_resources()
+    assert snapshot.gpu_available is False
+    assert snapshot.metadata["reason"] == "disabled_by_configuration"
+
+
 def test_resource_samples_are_stored_with_honest_unavailable_gpu(database: Database, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RL_STUDIO_GPU_SAMPLER", "off")
     snapshot = sample_resources()
