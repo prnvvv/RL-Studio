@@ -133,8 +133,8 @@ export function RunComparisonPanel({ projectId, service }: Props) {
     <div className="rc">
       <h3>Run comparison</h3>
       <p className="pw-card__lead">
-        Select two to six recorded runs. Reward, steps and success rate are read from each run&apos;s
-        persisted record; deltas are relative to the first selected run.
+        Select two to six recorded runs. Reward, steps and success rate are read from each
+        run&apos;s persisted record; deltas are relative to the first selected run.
       </p>
 
       {runsState.state === 'loading' ? <p className="pw-note">Loading runs…</p> : null}
@@ -156,9 +156,7 @@ export function RunComparisonPanel({ projectId, service }: Props) {
                   <input
                     type="checkbox"
                     checked={selected.includes(run.run_id)}
-                    disabled={
-                      !selected.includes(run.run_id) && selected.length >= MAX_RUNS
-                    }
+                    disabled={!selected.includes(run.run_id) && selected.length >= MAX_RUNS}
                     onChange={() => toggle(run.run_id)}
                   />
                   <span>{runLabel(run)}</span>
