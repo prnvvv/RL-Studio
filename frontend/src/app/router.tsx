@@ -7,6 +7,10 @@ import { ProjectsPage } from '../pages/ProjectsPage'
 import { ProjectWorkspacePage } from '../pages/ProjectWorkspacePage'
 import { MonitoringPage } from '../pages/MonitoringPage'
 import { MonitoringEventsPage } from '../pages/MonitoringEventsPage'
+import { MonitoringLogsPage } from '../pages/MonitoringLogsPage'
+import { MonitoringAlertsPage } from '../pages/MonitoringAlertsPage'
+import { MonitoringDiagnosticsPage } from '../pages/MonitoringDiagnosticsPage'
+import { MonitoringHistoryPage } from '../pages/MonitoringHistoryPage'
 import { MonitoringVerificationPage } from '../pages/MonitoringVerificationPage'
 import { DiagnosisRecoveryPage } from '../pages/DiagnosisRecoveryPage'
 import { ReportsSummaryPage } from '../pages/ReportsSummaryPage'
@@ -34,6 +38,10 @@ export function AppRouter() {
         <Route path="/training" element={<Navigate to="/studio?view=training" replace />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/monitoring/events" element={<MonitoringEventsPage />} />
+        <Route path="/monitoring/logs" element={<MonitoringLogsPage />} />
+        <Route path="/monitoring/alerts" element={<MonitoringAlertsPage />} />
+        <Route path="/monitoring/diagnostics" element={<MonitoringDiagnosticsPage />} />
+        <Route path="/monitoring/history" element={<MonitoringHistoryPage />} />
         <Route path="/monitoring/verification" element={<MonitoringVerificationPage />} />
         <Route path="/diagnosis-recovery" element={<DiagnosisRecoveryPage />} />
         <Route path="/reports" element={<ReportsSummaryPage />} />
