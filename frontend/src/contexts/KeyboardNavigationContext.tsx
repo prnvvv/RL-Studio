@@ -112,11 +112,7 @@ export function KeyboardNavigationProvider({ children }: { children: ReactNode }
       </a>
       {children}
       {helpOpen ? (
-        <div
-          className="shortcut-backdrop"
-          onClick={value.closeHelp}
-          role="presentation"
-        >
+        <div className="shortcut-backdrop" onClick={value.closeHelp} role="presentation">
           <div
             role="dialog"
             aria-modal="true"
@@ -155,9 +151,8 @@ export function KeyboardNavigationProvider({ children }: { children: ReactNode }
                 <tr>
                   <th scope="row">Alt + K</th>
                   <td>
-                    {keyboardMode ? 'Turn off' : 'Turn on'} enhanced keyboard focus ({keyboardMode
-                      ? 'on'
-                      : 'off'})
+                    {keyboardMode ? 'Turn off' : 'Turn on'} enhanced keyboard focus (
+                    {keyboardMode ? 'on' : 'off'})
                   </td>
                 </tr>
                 <tr>
