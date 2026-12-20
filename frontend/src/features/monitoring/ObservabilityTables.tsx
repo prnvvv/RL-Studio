@@ -105,7 +105,11 @@ export function AlertTable({ rows }: { rows: AlertRecord[] }) {
       render: (row) => <MonoTime value={row.timestamp} />,
     },
     { id: 'severity', header: 'Severity', render: (row) => <Severity value={row.severity} /> },
-    { id: 'metric', header: 'Metric', render: (row) => <span className="obs-mono">{row.metric}</span> },
+    {
+      id: 'metric',
+      header: 'Metric',
+      render: (row) => <span className="obs-mono">{row.metric}</span>,
+    },
     {
       id: 'value',
       header: 'Observed / threshold',
@@ -260,7 +264,12 @@ export function DecisionTable({ rows }: { rows: DecisionRecord[] }) {
         <details className="obs-details">
           <summary>Observation / action</summary>
           <pre className="obs-json">
-            {jsonText({ observation: row.observation, action: row.action, next: row.next_observation, chaos: row.chaos })}
+            {jsonText({
+              observation: row.observation,
+              action: row.action,
+              next: row.next_observation,
+              chaos: row.chaos,
+            })}
           </pre>
         </details>
       ),

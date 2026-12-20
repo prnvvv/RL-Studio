@@ -53,7 +53,10 @@ export function ObservabilityOverviewPanel() {
                 <ul className="obs-active-runs">
                   {data.active_runs.map((run) => (
                     <li key={run.run_id ?? run.session_id ?? 'active'}>
-                      <Link to={monitoringPath('overview', run.run_id)} className="obs-link obs-mono">
+                      <Link
+                        to={monitoringPath('overview', run.run_id)}
+                        className="obs-link obs-mono"
+                      >
                         {run.run_id ?? 'run id not recorded'}
                       </Link>
                       <span>{run.name ?? 'Unnamed session'}</span>

@@ -208,16 +208,25 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 function severity(value: unknown): ObservabilitySeverity | null {
-  if (value === 'DEBUG' || value === 'INFO' || value === 'WARNING' || value === 'ERROR' || value === 'CRITICAL') {
+  if (
+    value === 'DEBUG' ||
+    value === 'INFO' ||
+    value === 'WARNING' ||
+    value === 'ERROR' ||
+    value === 'CRITICAL'
+  ) {
     return value
   }
   return null
 }
 
-function comparator(
-  value: unknown,
-): AlertRule['comparator'] | null {
-  if (value === 'below' || value === 'above' || value === 'drop_fraction' || value === 'flat_range') {
+function comparator(value: unknown): AlertRule['comparator'] | null {
+  if (
+    value === 'below' ||
+    value === 'above' ||
+    value === 'drop_fraction' ||
+    value === 'flat_range'
+  ) {
     return value
   }
   return null
@@ -261,8 +270,15 @@ export function parseRule(value: unknown): AlertRule | null {
   const cooldown = number(r.cooldown_seconds)
   const enabled = boolean(r.enabled)
   if (
-    !level || !mode || !ruleId || !name || !metric || threshold === null ||
-    window === null || cooldown === null || enabled === null
+    !level ||
+    !mode ||
+    !ruleId ||
+    !name ||
+    !metric ||
+    threshold === null ||
+    window === null ||
+    cooldown === null ||
+    enabled === null
   ) {
     return null
   }
@@ -293,8 +309,13 @@ export function parseAlert(value: unknown): AlertRecord | null {
   const threshold = number(r.threshold)
   const occurrences = number(r.occurrences)
   if (
-    !level || !alertId || !runId || !timestamp || valueNumber === null ||
-    threshold === null || occurrences === null
+    !level ||
+    !alertId ||
+    !runId ||
+    !timestamp ||
+    valueNumber === null ||
+    threshold === null ||
+    occurrences === null
   ) {
     return null
   }
@@ -330,8 +351,15 @@ export function parseResource(value: unknown): ResourceSample | null {
   const available = boolean(gpu.available)
   const count = number(gpu.count)
   if (
-    !sampleId || !runId || !timestamp || cpuPercent === null || memoryPercent === null ||
-    used === null || total === null || available === null || count === null
+    !sampleId ||
+    !runId ||
+    !timestamp ||
+    cpuPercent === null ||
+    memoryPercent === null ||
+    used === null ||
+    total === null ||
+    available === null ||
+    count === null
   ) {
     return null
   }
@@ -415,7 +443,16 @@ export function parseDiagnostic(value: unknown): DiagnosticReport | null {
   const impact = text(r.impact)
   const evidence = array(r.evidence)
   const causes = array(r.causes)
-  if (!level || !reportId || !runId || !timestamp || summary === null || impact === null || !evidence || !causes) {
+  if (
+    !level ||
+    !reportId ||
+    !runId ||
+    !timestamp ||
+    summary === null ||
+    impact === null ||
+    !evidence ||
+    !causes
+  ) {
     return null
   }
   const parsedEvidence = evidence.map(record)
@@ -476,8 +513,14 @@ export function parseTrend(value: unknown): TrendSnapshot | null {
   const flat = number(thresholds.flat_range)
   const decline = number(thresholds.decline_fraction)
   if (
-    !runId || available === null || !assessment || episodes === null || !series || !lengths ||
-    flat === null || decline === null
+    !runId ||
+    available === null ||
+    !assessment ||
+    episodes === null ||
+    !series ||
+    !lengths ||
+    flat === null ||
+    decline === null
   ) {
     return null
   }
@@ -522,8 +565,14 @@ export function parseDecision(value: unknown): DecisionRecord | null {
   const truncated = boolean(r.truncated)
   const source = text(r.source)
   if (
-    stepIndex === null || episode === null || episodeStep === null || !timestamp ||
-    reward === null || terminated === null || truncated === null || source === null
+    stepIndex === null ||
+    episode === null ||
+    episodeStep === null ||
+    !timestamp ||
+    reward === null ||
+    terminated === null ||
+    truncated === null ||
+    source === null
   ) {
     return null
   }
@@ -543,7 +592,10 @@ export function parseDecision(value: unknown): DecisionRecord | null {
   }
 }
 
-export function parsePage<T>(value: unknown, parseItem: (item: unknown) => T | null): ObservabilityPage<T> | null {
+export function parsePage<T>(
+  value: unknown,
+  parseItem: (item: unknown) => T | null,
+): ObservabilityPage<T> | null {
   const r = record(value)
   if (!r) return null
   const total = number(r.total)

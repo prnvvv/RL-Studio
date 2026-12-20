@@ -117,7 +117,9 @@ function LogsContent({ scopeRunId }: { scopeRunId: string | null }) {
             <select
               className="mon-filter__input"
               value={draft.severity}
-              onChange={(event) => update('severity', event.currentTarget.value as ObservabilitySeverity | '')}
+              onChange={(event) =>
+                update('severity', event.currentTarget.value as ObservabilitySeverity | '')
+              }
             >
               <option value="">All severities</option>
               {SEVERITIES.map((value) => (

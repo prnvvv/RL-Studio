@@ -2,13 +2,20 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable, type DataTableColumn } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
-import { ConfigurationDifferenceTable, DecisionTable } from '../features/monitoring/ObservabilityTables'
+import {
+  ConfigurationDifferenceTable,
+  DecisionTable,
+} from '../features/monitoring/ObservabilityTables'
 import { ObservabilityPager } from '../features/monitoring/ObservabilityPager'
 import { ObservabilityQueryState } from '../features/monitoring/ObservabilityQueryState'
 import { MonitoringLayout } from '../features/monitoring/MonitoringLayout'
 import { MonitoringPanel } from '../features/monitoring/MonitoringPanel'
 import { NoRunSelected } from '../features/monitoring/NoRunSelected'
-import { formatNumber, formatPercent, formatUtcStamp } from '../features/monitoring/observabilityPresentation'
+import {
+  formatNumber,
+  formatPercent,
+  formatUtcStamp,
+} from '../features/monitoring/observabilityPresentation'
 import { monitoringPath } from '../features/monitoring/monitoringRoute'
 import {
   useRunConfiguration,
@@ -32,7 +39,13 @@ const STATUSES = [
   'interrupted',
 ]
 
-function RunHistory({ projectId, onScope }: { projectId: string; onScope: (runId: string) => void }) {
+function RunHistory({
+  projectId,
+  onScope,
+}: {
+  projectId: string
+  onScope: (runId: string) => void
+}) {
   const service = useMemo(createTrainingHistoryService, [])
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
@@ -78,11 +91,17 @@ function RunHistory({ projectId, onScope }: { projectId: string; onScope: (runId
       render: (row) => (
         <div className="obs-rule-name">
           <span>{row.experiment_name ?? 'No experiment'}</span>
-          <span className="obs-muted">{row.agent_name ?? row.algorithm ?? 'agent not recorded'}</span>
+          <span className="obs-muted">
+            {row.agent_name ?? row.algorithm ?? 'agent not recorded'}
+          </span>
         </div>
       ),
     },
-    { id: 'status', header: 'Status', render: (row) => <span className="obs-mono">{row.status}</span> },
+    {
+      id: 'status',
+      header: 'Status',
+      render: (row) => <span className="obs-mono">{row.status}</span>,
+    },
     {
       id: 'reward',
       header: 'Mean reward',
