@@ -20,15 +20,15 @@ function scores(metrics: RunMetrics | null): Array<{ x: number; y: number }> {
       x: Number(episode.end_step ?? episode.episode ?? index + 1),
       y: episode.reward,
     }))
-    .filter((point): point is { x: number; y: number } =>
-      typeof point.y === 'number' && Number.isFinite(point.x) && Number.isFinite(point.y),
+    .filter(
+      (point): point is { x: number; y: number } =>
+        typeof point.y === 'number' && Number.isFinite(point.x) && Number.isFinite(point.y),
     )
   return rewards.map((point, index) => {
     const history = rewards.slice(Math.max(0, index - WINDOW), index).map((item) => item.y)
     if (history.length < 3) return { x: point.x, y: 0 }
     const mean = history.reduce((sum, value) => sum + value, 0) / history.length
-    const variance =
-      history.reduce((sum, value) => sum + (value - mean) ** 2, 0) / history.length
+    const variance = history.reduce((sum, value) => sum + (value - mean) ** 2, 0) / history.length
     const deviation = Math.sqrt(variance) || 1
     return { x: point.x, y: Math.abs(point.y - mean) / deviation }
   })
