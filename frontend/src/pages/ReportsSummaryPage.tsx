@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { LineChart } from '../components/charts/LineChart'
 import { EmptyState } from '../components/ui/EmptyState'
 import { MonitoringPanel } from '../features/monitoring/MonitoringPanel'
 import { ReportsLayout } from '../features/reports/ReportsLayout'
 import { useMonitoringScope } from '../features/monitoring/useMonitoringScope'
+import { AnalyticsPanel } from '../features/trainingHistory/AnalyticsPanel'
 import { rewardSeries, useRunMetrics } from '../features/trainingHistory/useRunMetrics'
 import { createEvaluationService, type EvaluationService } from '../services/evaluation'
 import { useServiceQuery } from '../hooks/useServiceQuery'
@@ -12,6 +13,15 @@ import { EvaluationPanel } from '../features/evaluation/EvaluationPanel'
 import { reportsPath } from '../features/reports/ReportsTabs'
 import '../features/monitoring/monitoring.css'
 import '../features/reports/reports.css'
+import '../features/trainingHistory/trainingHistory.css'
+
+type ReportTab = 'glance' | 'details' | 'history'
+
+const REPORT_TABS: Array<{ id: ReportTab; label: string }> = [
+  { id: 'glance', label: 'At a glance' },
+  { id: 'details', label: 'Details' },
+  { id: 'history', label: 'History' },
+]
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
@@ -46,6 +56,7 @@ function ConnectedEvaluationSummary({
 export function ReportsSummaryPage() {
   const { selected, runId, incidentId, onScope, onClearScope } = useMonitoringScope()
   const [searchParams] = useSearchParams()
+  const [tab, setTab] = useState<ReportTab>('glance')
   const evaluationParam = searchParams.get('evaluationId')
   const evaluationId =
     evaluationParam !== null && evaluationParam.trim() !== '' ? evaluationParam : null
@@ -84,14 +95,38 @@ export function ReportsSummaryPage() {
       onClearScope={onClearScope}
       hasRuns={selected.runs.length > 0}
     >
+      <div className="rp-tabs" role="tablist" aria-label="Report views">
+        {REPORT_TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`report-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`report-panel-${item.id}`}
+            className="rp-tab"
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
       {run === null ? (
         <EmptyState
           title="No run selected"
           description="Choose a run from the header or open the History tab."
         />
       ) : (
-        <>
-          <section className="mon-kpis" aria-label="Run summary">
+        <div
+          role="tabpanel"
+          id={`report-panel-${tab}`}
+          aria-labelledby={`report-tab-${tab}`}
+          className="rp-tabpanel"
+        >
+          {tab === 'glance' ? (
+            <>
+              <section className="mon-kpis" aria-label="Run summary">
             <dl className="mon-stats mon-stats--six">
               <Kpi label="Status" value={run.status} />
               <Kpi label="Mean Reward" value={mean} />
@@ -126,9 +161,12 @@ export function ReportsSummaryPage() {
                 }
               />
             )}
-          </MonitoringPanel>
+              </MonitoringPanel>
+            </>
+          ) : null}
 
-          <MonitoringPanel title="Audit status" icon="history">
+          {tab === 'details' ? (
+            <MonitoringPanel title="Audit status" icon="history">
             {run.active ? (
               <p className="sh-muted" style={{ marginTop: 0 }}>
                 This run is still in progress, so the report is a partial snapshot.
@@ -161,7 +199,39 @@ export function ReportsSummaryPage() {
               </Link>
             </div>
           </MonitoringPanel>
-        </>
+          {ready && metrics.metrics !== null ? (
+            <AnalyticsPanel projectId={projectId} runId={runId} metrics={metrics.metrics} />
+          ) : null}
+          ) : null}
+
+          {tab === 'history' ? (
+            <MonitoringPanel
+              title="Run history"
+              icon="history"
+              description="Recorded runs in this project, newest first."
+            >
+              {selected.runs.length === 0 ? (
+                <EmptyState
+                  title="No runs recorded"
+                  description="This project has no recorded training runs yet."
+                />
+              ) : (
+                <ul className="rp-run-list">
+                  {selected.runs.map((item) => (
+                    <li key={item.run_id}>
+                      <Link to={reportsPath('summary', item.run_id)}>{item.run_id}</Link>
+                      <span>{item.status}</span>
+                      <span>{item.total_timesteps ?? '—'} steps</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link className="mon-link-action" to={reportsPath('history', runId)}>
+                Open the full run history →
+              </Link>
+            </MonitoringPanel>
+          ) : null}
+        </div>
       )}
 
       {evaluationConnected ? (
