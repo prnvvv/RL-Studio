@@ -101,7 +101,7 @@
   border: 1px solid var(--border-primary);
   border-radius: 50%;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--text-xs);
   line-height: 1;
   cursor: help;
 }
