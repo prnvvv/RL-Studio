@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import GlyphMoundVoiceInput from '../../components/ui/glyph-mound-voice-input'
 import { BorderBeam } from '../../components/ui/border-beam'
@@ -251,7 +253,24 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
           messages.map((m) => (
             <div key={m.id} className={`as-msg${m.role === 'user' ? ' as-msg--user' : ''}`}>
               <span className="as-msg__who">{m.role === 'user' ? 'You' : 'Assistant'}</span>
-              <p className="as-msg__body">{m.content}</p>
+              {m.role === 'user' ? (
+                <p className="as-msg__body as-msg__body--user">{m.content}</p>
+              ) : (
+                <div className="as-msg__body as-msg__body--assistant as-markdown">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      table: ({ children, ...props }) => (
+                        <div className="as-md-table-wrap">
+                          <table {...props}>{children}</table>
+                        </div>
+                      ),
+                    }}
+                  >
+                    {m.content}
+                  </ReactMarkdown>
+                </div>
+              )}
               {m.role === 'assistant' && m.context ? (
                 <details className="sh-muted">
                   <summary>What this answer could draw on</summary>
