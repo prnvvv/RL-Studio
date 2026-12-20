@@ -52,7 +52,9 @@ export function ResourceCards({ query }: ResourceCardsProps) {
                 <span className="obs-resource__label">GPU</span>
                 {sample.gpu.available ? (
                   <>
-                    <strong className="obs-resource__value">{formatPercentValue(sample.gpu.utilization_percent, 0)}</strong>
+                    <strong className="obs-resource__value">
+                      {formatPercentValue(sample.gpu.utilization_percent, 0)}
+                    </strong>
                     <span className="obs-resource__note">
                       {`${sample.gpu.count} device${sample.gpu.count === 1 ? '' : 's'} · memory ${formatPercentValue(sample.gpu.memory_percent, 0)}`}
                     </span>

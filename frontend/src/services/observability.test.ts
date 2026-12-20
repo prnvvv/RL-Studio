@@ -81,7 +81,10 @@ describe('observability service', () => {
   })
 
   it('rejects an unexpected payload instead of returning an empty dataset', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { items: 'not-a-page' })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse(200, { items: 'not-a-page' })),
+    )
     const result = await createObservabilityService().logs()
     expect(result.state).toBe('error')
     if (result.state === 'error') expect(result.error.kind).toBe('unexpected')
@@ -101,7 +104,13 @@ describe('observability service', () => {
               run_id: 'run_1',
               timestamp,
               cpu: { percent: 12.5, unit: 'percent', basis: 'process' },
-              memory: { percent: 30, unit: 'percent', used_bytes: 1024, total_bytes: 4096, basis: 'system' },
+              memory: {
+                percent: 30,
+                unit: 'percent',
+                used_bytes: 1024,
+                total_bytes: 4096,
+                basis: 'system',
+              },
               gpu: {
                 available: false,
                 count: 0,
@@ -174,7 +183,9 @@ describe('observability service', () => {
   it('maps an unavailable backend to a stable error result', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => jsonResponse(503, { error: { code: 'unavailable', message: 'not ready' } })),
+      vi.fn(async () =>
+        jsonResponse(503, { error: { code: 'unavailable', message: 'not ready' } }),
+      ),
     )
     const result = await createObservabilityService().overview()
     expect(result.state).toBe('error')

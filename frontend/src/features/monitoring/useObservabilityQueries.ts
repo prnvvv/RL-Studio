@@ -35,7 +35,19 @@ export function useObservabilityLogs(query: LogQuery) {
   const service = useService()
   return useServiceQuery(
     (signal) => service.logs(query, signal),
-    [service, query.severity, query.runId, query.experimentId, query.component, query.eventType, query.q, query.from, query.to, query.limit, query.offset],
+    [
+      service,
+      query.severity,
+      query.runId,
+      query.experimentId,
+      query.component,
+      query.eventType,
+      query.q,
+      query.from,
+      query.to,
+      query.limit,
+      query.offset,
+    ],
   )
 }
 
@@ -63,7 +75,10 @@ export function useRunAlerts(runId: string, query: AlertQuery, live = true) {
 
 export function useRunResources(runId: string, live = true) {
   const service = useService()
-  const result = useServiceQuery((signal) => service.resources(runId, { limit: 200 }, signal), [service, runId])
+  const result = useServiceQuery(
+    (signal) => service.resources(runId, { limit: 200 }, signal),
+    [service, runId],
+  )
   useAutoRefresh(live, result.reload)
   return result
 }

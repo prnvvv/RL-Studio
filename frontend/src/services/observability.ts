@@ -94,10 +94,18 @@ export interface ObservabilityService {
   log(logId: string, signal?: AbortSignal): Promise<ServiceResult<LogRecord>>
   rules(signal?: AbortSignal): Promise<ServiceResult<AlertRuleList>>
   saveRule(payload: AlertRuleInput, signal?: AbortSignal): Promise<ServiceResult<AlertRule>>
-  setRuleEnabled(ruleId: string, enabled: boolean, signal?: AbortSignal): Promise<ServiceResult<AlertRule>>
+  setRuleEnabled(
+    ruleId: string,
+    enabled: boolean,
+    signal?: AbortSignal,
+  ): Promise<ServiceResult<AlertRule>>
   deleteRule(ruleId: string, signal?: AbortSignal): Promise<ServiceResult<string>>
   health(runId: string, signal?: AbortSignal): Promise<ServiceResult<HealthSnapshot>>
-  alerts(runId: string, query?: AlertQuery, signal?: AbortSignal): Promise<ServiceResult<ObservabilityPage<AlertRecord>>>
+  alerts(
+    runId: string,
+    query?: AlertQuery,
+    signal?: AbortSignal,
+  ): Promise<ServiceResult<ObservabilityPage<AlertRecord>>>
   resources(
     runId: string,
     query?: ResourceQuery,
@@ -108,7 +116,10 @@ export interface ObservabilityService {
     query?: AlertQuery,
     signal?: AbortSignal,
   ): Promise<ServiceResult<ObservabilityPage<DiagnosticReport>>>
-  configuration(runId: string, signal?: AbortSignal): Promise<ServiceResult<ConfigurationComparison>>
+  configuration(
+    runId: string,
+    signal?: AbortSignal,
+  ): Promise<ServiceResult<ConfigurationComparison>>
   trend(runId: string, limit?: number, signal?: AbortSignal): Promise<ServiceResult<TrendSnapshot>>
   decisions(
     runId: string,
@@ -179,9 +190,8 @@ export function createObservabilityService(client: ApiClientLike = api): Observa
         ['limit', query.limit],
         ['offset', query.offset],
       ])
-      return parseResult(
-        client.get<unknown>(`${base}/logs${qs}`, { signal }),
-        (value) => parsePage(value, parseLog),
+      return parseResult(client.get<unknown>(`${base}/logs${qs}`, { signal }), (value) =>
+        parsePage(value, parseLog),
       )
     },
     log(logId, signal) {
@@ -239,9 +249,8 @@ export function createObservabilityService(client: ApiClientLike = api): Observa
         ['limit', query.limit],
         ['offset', query.offset],
       ])
-      return parseResult(
-        client.get<unknown>(`${run(runId)}/alerts${qs}`, { signal }),
-        (value) => parsePage(value, parseAlert),
+      return parseResult(client.get<unknown>(`${run(runId)}/alerts${qs}`, { signal }), (value) =>
+        parsePage(value, parseAlert),
       )
     },
     resources(runId, query = {}, signal) {
@@ -249,9 +258,8 @@ export function createObservabilityService(client: ApiClientLike = api): Observa
         ['limit', query.limit],
         ['offset', query.offset],
       ])
-      return parseResult(
-        client.get<unknown>(`${run(runId)}/resources${qs}`, { signal }),
-        (value) => parsePage(value, parseResource),
+      return parseResult(client.get<unknown>(`${run(runId)}/resources${qs}`, { signal }), (value) =>
+        parsePage(value, parseResource),
       )
     },
     diagnostics(runId, query = {}, signal) {
@@ -282,9 +290,8 @@ export function createObservabilityService(client: ApiClientLike = api): Observa
         ['limit', query.limit],
         ['offset', query.offset],
       ])
-      return parseResult(
-        client.get<unknown>(`${run(runId)}/decisions${qs}`, { signal }),
-        (value) => parsePage(value, parseDecision),
+      return parseResult(client.get<unknown>(`${run(runId)}/decisions${qs}`, { signal }), (value) =>
+        parsePage(value, parseDecision),
       )
     },
   }

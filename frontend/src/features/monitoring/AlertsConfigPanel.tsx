@@ -29,7 +29,10 @@ interface Notice {
   text: string
 }
 
-function noticeFrom(result: { state: 'error'; error: { message: string; detail?: string } } | { state: 'ok' }, okText: string): Notice {
+function noticeFrom(
+  result: { state: 'error'; error: { message: string; detail?: string } } | { state: 'ok' },
+  okText: string,
+): Notice {
   if (result.state === 'ok') return { tone: 'ok', text: okText }
   const parts = [result.error.message, result.error.detail].filter(
     (part): part is string => typeof part === 'string' && part !== '',
@@ -200,7 +203,10 @@ export function AlertsConfigPanel({ service }: AlertsConfigPanelProps) {
         }
       >
         {notice === null ? null : (
-          <p className={`obs-notice obs-notice--${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>
+          <p
+            className={`obs-notice obs-notice--${notice.tone}`}
+            role={notice.tone === 'error' ? 'alert' : 'status'}
+          >
             {notice.text}
           </p>
         )}

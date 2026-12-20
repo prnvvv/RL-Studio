@@ -4,11 +4,18 @@ import { LineChart, type ChartSeries } from '../components/charts/LineChart'
 import { HealthChecksPanel, ResourceCards } from '../features/monitoring/ObservabilityCards'
 import { ObservabilityPager } from '../features/monitoring/ObservabilityPager'
 import { ObservabilityQueryState } from '../features/monitoring/ObservabilityQueryState'
-import { ConfigurationDifferenceTable, DiagnosticTable } from '../features/monitoring/ObservabilityTables'
+import {
+  ConfigurationDifferenceTable,
+  DiagnosticTable,
+} from '../features/monitoring/ObservabilityTables'
 import { MonitoringLayout } from '../features/monitoring/MonitoringLayout'
 import { MonitoringPanel } from '../features/monitoring/MonitoringPanel'
 import { NoRunSelected } from '../features/monitoring/NoRunSelected'
-import { formatNumber, formatPercent, formatUtcStamp } from '../features/monitoring/observabilityPresentation'
+import {
+  formatNumber,
+  formatPercent,
+  formatUtcStamp,
+} from '../features/monitoring/observabilityPresentation'
 import {
   useRunConfiguration,
   useRunDiagnostics,
