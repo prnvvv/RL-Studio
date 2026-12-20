@@ -8,7 +8,7 @@ import {
 
 describe('settingsSections', () => {
   it('exposes only sections with supported behaviour', () => {
-    expect(settingsSections.map((section) => section.id)).toEqual(['appearance'])
+    expect(settingsSections.map((section) => section.id)).toEqual(['appearance', 'layout'])
     expect(settingsSections[0].id).toBe(defaultSectionId)
   })
 
