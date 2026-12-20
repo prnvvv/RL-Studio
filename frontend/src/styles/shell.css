@@ -9,7 +9,7 @@
 
 .app-main {
   width: 100%;
-  max-width: var(--page-max);
+  max-width: var(--app-content-width, var(--page-max));
   margin: 0 auto;
   padding: 40px 28px 96px;
 }
