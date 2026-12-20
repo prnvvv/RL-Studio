@@ -126,82 +126,93 @@ export function ReportsSummaryPage() {
         >
           {tab === 'glance' ? (
             <>
+              {run.active ? (
+                <p className="sh-muted" style={{ marginTop: 0 }}>
+                  This run is still in progress, so the report is a partial snapshot.
+                </p>
+              ) : null}
               <section className="mon-kpis" aria-label="Run summary">
-            <dl className="mon-stats mon-stats--six">
-              <Kpi label="Status" value={run.status} />
-              <Kpi label="Mean Reward" value={mean} />
-              <Kpi label="Best Reward" value={best} />
-              <Kpi label="Success Rate" value={success} />
-              <Kpi label="Timesteps" value={timesteps} />
-              <Kpi label="Episodes / Duration" value={`${episodes} / ${duration}`} />
-            </dl>
-          </section>
+                <dl className="mon-stats mon-stats--six">
+                  <Kpi label="Status" value={run.status} />
+                  <Kpi label="Mean Reward" value={mean} />
+                  <Kpi label="Best Reward" value={best} />
+                  <Kpi label="Success Rate" value={success} />
+                  <Kpi label="Timesteps" value={timesteps} />
+                  <Kpi label="Episodes / Duration" value={`${episodes} / ${duration}`} />
+                </dl>
+              </section>
 
-          <MonitoringPanel
-            title="Reward progression"
-            icon="pulse"
-            description="Training-time episode rewards for the selected run."
-          >
-            {series.length > 0 ? (
-              <LineChart
-                title={`Episode reward · ${run.run_id}`}
-                series={series}
-                xLabel="Training steps"
-                yLabel="Episode reward"
-              />
-            ) : (
-              <EmptyState
-                title={
-                  metrics.status === 'loading' ? 'Loading episodes' : 'No episode rewards recorded'
-                }
-                description={
-                  metrics.status === 'loading'
-                    ? 'Reading recorded episodes for this run.'
-                    : 'No episode reward was recorded for this run.'
-                }
-              />
-            )}
+              <MonitoringPanel
+                title="Reward progression"
+                icon="pulse"
+                description="Training-time episode rewards for the selected run."
+              >
+                {series.length > 0 ? (
+                  <LineChart
+                    title={`Episode reward · ${run.run_id}`}
+                    series={series}
+                    xLabel="Training steps"
+                    yLabel="Episode reward"
+                  />
+                ) : (
+                  <EmptyState
+                    title={
+                      metrics.status === 'loading'
+                        ? 'Loading episodes'
+                        : 'No episode rewards recorded'
+                    }
+                    description={
+                      metrics.status === 'loading'
+                        ? 'Reading recorded episodes for this run.'
+                        : 'No episode reward was recorded for this run.'
+                    }
+                  />
+                )}
               </MonitoringPanel>
             </>
           ) : null}
 
           {tab === 'details' ? (
-            <MonitoringPanel title="Audit status" icon="history">
-            {run.active ? (
-              <p className="sh-muted" style={{ marginTop: 0 }}>
-                This run is still in progress, so the report is a partial snapshot.
-              </p>
-            ) : null}
-            <div className="rp-audit-strip" aria-label="Audit status summary">
-              <div className="rp-audit-strip__item">
-                <span className="rp-audit-strip__label">Verification</span>
-                <span className="rp-audit-strip__value">
-                  {verifications === 0
-                    ? 'Not run'
-                    : `${verifications} record${verifications === 1 ? '' : 's'}`}
-                </span>
-              </div>
-              <div className="rp-audit-strip__item">
-                <span className="rp-audit-strip__label">Incidents</span>
-                <span className="rp-audit-strip__value">{incidents}</span>
-              </div>
-              <div className="rp-audit-strip__item">
-                <span className="rp-audit-strip__label">Recovery</span>
-                <span className="rp-audit-strip__value">
-                  {recoveries === 0 ? 'None' : `${recoveries} record${recoveries === 1 ? '' : 's'}`}
-                </span>
-              </div>
-              <Link
-                className="mon-link-action rp-audit-strip__link"
-                to={reportsPath('evaluations', runId)}
-              >
-                View details →
-              </Link>
-            </div>
-          </MonitoringPanel>
-          {ready && metrics.metrics !== null ? (
-            <AnalyticsPanel projectId={projectId} runId={runId} metrics={metrics.metrics} />
-          ) : null}
+            <>
+              <MonitoringPanel title="Audit status" icon="history">
+                {run.active ? (
+                  <p className="sh-muted" style={{ marginTop: 0 }}>
+                    This run is still in progress, so the report is a partial snapshot.
+                  </p>
+                ) : null}
+                <div className="rp-audit-strip" aria-label="Audit status summary">
+                  <div className="rp-audit-strip__item">
+                    <span className="rp-audit-strip__label">Verification</span>
+                    <span className="rp-audit-strip__value">
+                      {verifications === 0
+                        ? 'Not run'
+                        : `${verifications} record${verifications === 1 ? '' : 's'}`}
+                    </span>
+                  </div>
+                  <div className="rp-audit-strip__item">
+                    <span className="rp-audit-strip__label">Incidents</span>
+                    <span className="rp-audit-strip__value">{incidents}</span>
+                  </div>
+                  <div className="rp-audit-strip__item">
+                    <span className="rp-audit-strip__label">Recovery</span>
+                    <span className="rp-audit-strip__value">
+                      {recoveries === 0
+                        ? 'None'
+                        : `${recoveries} record${recoveries === 1 ? '' : 's'}`}
+                    </span>
+                  </div>
+                  <Link
+                    className="mon-link-action rp-audit-strip__link"
+                    to={reportsPath('evaluations', runId)}
+                  >
+                    View details →
+                  </Link>
+                </div>
+              </MonitoringPanel>
+              {ready && metrics.metrics !== null ? (
+                <AnalyticsPanel projectId={projectId} runId={runId} metrics={metrics.metrics} />
+              ) : null}
+            </>
           ) : null}
 
           {tab === 'history' ? (
