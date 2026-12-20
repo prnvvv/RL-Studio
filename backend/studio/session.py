@@ -22,6 +22,7 @@ import os
 import tempfile
 import threading
 import time
+import traceback
 import uuid
 from collections import deque
 from datetime import datetime, timezone
@@ -36,6 +37,8 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 from backend.database.exceptions import ConflictError, NotFoundError, ValidationError
+from backend.observability.resources import sample_resources
+from backend.observability.service import default_service
 
 from . import custom
 from .brain import GRID_REFRESH_FRAMES, compute_brain, compute_grid_brain
@@ -65,6 +68,7 @@ MAX_UPDATES_KEPT = 2000
 RECENT_WINDOW = 20
 CHAOS_LOG_INTERVAL_S = 0.5
 HISTORY_WRITE_INTERVAL_S = 2.0
+RESOURCE_SAMPLE_INTERVAL_S = 5.0
 
 
 class Status(str, Enum):
@@ -495,6 +499,10 @@ class TrainingSession:
         self._last_termination: str | None = None
         self._paused_since: float | None = None
         self._last_state: dict[str, float] = {}
+        self._losses: deque[float] = deque(maxlen=100)
+        self._last_resource_sample = 0.0
+        self._last_update_check = 0
+        self._failure_traceback: str | None = None
 
     def _build_preview(self) -> None:
         """Create the environment once so the viewport shows the real scene."""
@@ -776,6 +784,7 @@ class TrainingSession:
             self._bridge = None
             self.controls = RuntimeControls()
             self.error = None
+            self._failure_traceback = None
             self.started_at = None
             self.finished_at = None
             self._status = Status.INITIALIZED
@@ -863,7 +872,9 @@ class TrainingSession:
         except Exception as exc:  # process boundary; state is recorded
             logger.exception("Inference session %s failed", self.session_id)
             self.error = f"Inference failed with {type(exc).__name__}. See server logs for details."
-            self.log("ERROR", "TRAINING", self.error, {})
+            self._failure_traceback = traceback.format_exc()
+            self.log("ERROR", "TRAINING", self.error, {"exception": type(exc).__name__}, stack_trace=self._failure_traceback)
+            self._record_failure_diagnostic(type(exc).__name__)
             self._finish(Status.FAILED)
         finally:
             if venv is not None:
@@ -892,11 +903,30 @@ class TrainingSession:
         except Exception as exc:  # process boundary; state is recorded
             logger.exception("Training session %s failed", self.session_id)
             self.error = f"Training failed with {type(exc).__name__}. See server logs for details."
-            self.log("ERROR", "TRAINING", self.error, {"exception": type(exc).__name__, "detail": str(exc)[:300]})
+            self._failure_traceback = traceback.format_exc()
+            self.log(
+                "ERROR",
+                "TRAINING",
+                self.error,
+                {"exception": type(exc).__name__, "detail": str(exc)[:300]},
+                stack_trace=self._failure_traceback,
+            )
+            self._record_failure_diagnostic(type(exc).__name__)
             self._finish(Status.FAILED)
         finally:
             if venv is not None:
                 venv.close()
+
+    def _record_failure_diagnostic(self, exception_type: str | None) -> None:
+        try:
+            default_service().record_failure(
+                run_id=self.run_id,
+                error=self.error or "unknown training failure",
+                exception_type=exception_type,
+                timestamp=_now(),
+            )
+        except Exception:
+            logger.warning("Could not persist failure diagnostic for %s", self.run_id, exc_info=True)
 
     def _finish(self, status: Status) -> None:
         self.controls.set_human(False)
@@ -922,18 +952,43 @@ class TrainingSession:
 
     # -------------------------------------------------------------- telemetry
 
-    def log(self, level: str, category: str, message: str, meta: dict[str, Any] | None = None, episode: int | None = None) -> None:
-        self.hub.publish(
-            "log",
-            {
-                "level": level,
-                "category": category,
-                "message": message,
-                "run_id": self.run_id,
-                "episode_id": episode,
-                "meta": meta or {},
-            },
-        )
+    def log(
+        self,
+        level: str,
+        category: str,
+        message: str,
+        meta: dict[str, Any] | None = None,
+        episode: int | None = None,
+        *,
+        stack_trace: str | None = None,
+    ) -> None:
+        payload = {
+            "level": level,
+            "category": category,
+            "message": message,
+            "run_id": self.run_id,
+            "episode_id": episode,
+            "meta": meta or {},
+        }
+        if stack_trace:
+            payload["stack_trace"] = stack_trace
+        self.hub.publish("log", payload)
+        # Observability writes are strictly best-effort: a storage failure must
+        # never interrupt the training thread or hide the original application error.
+        try:
+            default_service().record_log(
+                run_id=self.run_id,
+                level=level,
+                component=category,
+                event_type="log",
+                message=message,
+                details={**(meta or {}), **({"episode": episode} if episode is not None else {})},
+                project_id=self.project_id,
+                experiment_id=self.refs.get("experiment_id"),
+                stack_trace=stack_trace,
+            )
+        except Exception:
+            logger.warning("Could not persist structured log for %s", self.run_id, exc_info=True)
 
     def _record_episode(self, *, truncated: bool | None = None, reward: float, length: int, outcome: dict[str, Any], collisions: int, disturbances: int, timestep: int) -> None:
         with self._lock:
@@ -962,6 +1017,20 @@ class TrainingSession:
             self._unsent.append(record)
         if self._recorder is not None:
             self._recorder.end_episode(end_step=timestep, reward=reward, length=length, success=bool(outcome["success"]), reason=outcome["reason"], collisions=collisions, disturbances=disturbances)
+        try:
+            fired = default_service().evaluate_episode(
+                self.run_id,
+                episode=record["episode"],
+                reward=reward,
+                length=length,
+                success_rate=float(record["success_rate"]),
+                rewards=[float(e["reward"]) for e in self._episodes],
+                lengths=[int(e["length"]) for e in self._episodes],
+            )
+            for alert in fired:
+                self.hub.publish("alert", {"run_id": self.run_id, **alert})
+        except Exception:
+            logger.warning("Episode alert evaluation failed for %s", self.run_id, exc_info=True)
         if self._bridge is not None:
             self._bridge.episode_ended(
                 episode=record["episode"], timestep=timestep, reward=reward, length=length,
@@ -1037,6 +1106,14 @@ class TrainingSession:
         self._flush_episodes(force=force)
         payload = self._progress_payload(timestep)
         self.hub.publish("progress", payload)
+        if self._status == Status.RUNNING and (force or now - self._last_resource_sample >= RESOURCE_SAMPLE_INTERVAL_S):
+            self._last_resource_sample = now
+            try:
+                sample = sample_resources()
+                default_service().record_resource(self.run_id, sample, project_id=self.project_id)
+                self.hub.publish("resource", {"run_id": self.run_id, **sample.as_row()})
+            except Exception:
+                logger.warning("Resource sampling failed for %s", self.run_id, exc_info=True)
         if self._bridge is not None and (force or now - self._last_history_write >= HISTORY_WRITE_INTERVAL_S):
             self._last_history_write = now
             self._bridge.history_progress(timestep=timestep, episodes=self._episode_count, metrics=_catalog_metrics(payload))
@@ -1053,6 +1130,22 @@ class TrainingSession:
         record = {"timestep": int(self._timestep), "update": len(self._updates) + 1, **stats}
         with self._lock:
             self._updates.append(record)
+        primary_loss = next(
+            (stats[key] for key in ("policy_loss", "loss", "actor_loss", "value_loss") if key in stats),
+            None,
+        )
+        if primary_loss is not None:
+            self._losses.append(float(primary_loss))
+        if self._losses and record["update"] - self._last_update_check >= 5:
+            self._last_update_check = record["update"]
+            try:
+                fired = default_service().evaluate_update(
+                    self.run_id, losses=list(self._losses), timestep=record["timestep"]
+                )
+                for alert in fired:
+                    self.hub.publish("alert", {"run_id": self.run_id, **alert})
+            except Exception:
+                logger.warning("Update alert evaluation failed for %s", self.run_id, exc_info=True)
         if self._recorder is not None:
             self._recorder.add_update(record["timestep"], stats)
         self.hub.publish("update", {"run_id": self.run_id, **record})
