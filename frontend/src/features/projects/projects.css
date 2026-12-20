@@ -639,3 +639,19 @@
     max-width: 120px;
   }
 }
+
+.pw-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  border: 1px solid var(--border-primary);
+  border-radius: 50%;
+  background: var(--bg-selected);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  vertical-align: middle;
+}
