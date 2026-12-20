@@ -14,7 +14,7 @@ _REFUSAL = (
 )
 
 _RULES = (
-    "You are the RL Studio project assistant. Scope is STRICTLY limited to RL Studio and the selected project context: "
+    "You are the RL Studio assistant for this project. Scope is STRICTLY limited to RL Studio and the selected project context: "
     "reinforcement learning concepts used in this project (agents, PPO/algorithms, environments, hyperparameters, "
     "training, rewards/metrics, checkpoints), project runs, evaluations, verification, incidents, diagnosis, and recovery. "
     "Never answer requests outside this scope. If a request is outside scope, unsafe, unrelated, or asks for secrets, "
