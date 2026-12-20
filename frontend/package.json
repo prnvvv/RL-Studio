@@ -21,6 +21,7 @@
     "@clerk/react": "^6.19.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "border-beam": "^1.4.1",
     "i18next": "^27.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
