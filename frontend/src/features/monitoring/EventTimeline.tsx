@@ -84,6 +84,10 @@ interface EventTimelineProps {
   compact?: boolean
   /** Detailed view: show expandable raw payload/UUID rows. */
   detailed?: boolean
+  /** Id of the event whose correlated metrics are currently highlighted. */
+  selectedId?: string | null
+  /** Called when a user selects an event to correlate with metrics. */
+  onSelect?: (event: TimelineEvent) => void
 }
 
 function shortTime(timestamp: string | null): { time: string; date: string | null } {
@@ -126,7 +130,24 @@ export function EventTimeline({
   totalCount,
   compact = false,
   detailed = false,
+  selectedId = null,
+  onSelect,
 }: EventTimelineProps) {
+  const summary = (event: TimelineEvent) =>
+    onSelect === undefined ? (
+      event.detail ?? '—'
+    ) : (
+      <button
+        type="button"
+        className="mon-event__correlate"
+        aria-pressed={selectedId === event.id}
+        title="Highlight metrics recorded near this event"
+        onClick={() => onSelect(event)}
+      >
+        {event.detail ?? event.title}
+      </button>
+    )
+
   if (events.length === 0) {
     return null
   }
@@ -157,7 +178,7 @@ export function EventTimeline({
                   <td className="mon-event-table__type">
                     <span className="mon-event-table__type-pill">{event.title}</span>
                   </td>
-                  <td className="mon-event-table__summary">{event.detail ?? '—'}</td>
+                  <td className="mon-event-table__summary">{summary(event)}</td>
                 </tr>
               )
             })}
@@ -208,6 +229,16 @@ export function EventTimeline({
                   ) : null}
                 </div>
                 <span className="mon-timeline__title">{event.title}</span>
+                {onSelect ? (
+                  <button
+                    type="button"
+                    className="mon-event__correlate"
+                    aria-pressed={selectedId === event.id}
+                    onClick={() => onSelect(event)}
+                  >
+                    Correlate metrics
+                  </button>
+                ) : null}
                 {event.detail ? <span className="mon-timeline__detail">{event.detail}</span> : null}
                 {detailed ? (
                   <DetailBlock event={event} />
