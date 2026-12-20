@@ -135,7 +135,7 @@ export function EventTimeline({
 }: EventTimelineProps) {
   const summary = (event: TimelineEvent) =>
     onSelect === undefined ? (
-      event.detail ?? '—'
+      (event.detail ?? '—')
     ) : (
       <button
         type="button"
