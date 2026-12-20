@@ -24,7 +24,10 @@ export function SettingsPage() {
           description="Application preferences. Only settings with a real, supported effect are listed."
         />
 
-        <Panel title="Runtime status" description="Read-only service availability. No secrets are shown.">
+        <Panel
+          title="Runtime status"
+          description="Read-only service availability. No secrets are shown."
+        >
           <SystemStatusStrip />
         </Panel>
 
