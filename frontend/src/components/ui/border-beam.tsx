@@ -1,17 +1,12 @@
-import { BorderBeam } from "border-beam";
+import { BorderBeam } from 'border-beam'
 import type {
   BorderBeamProps,
   BorderBeamSize,
   BorderBeamTheme,
   BorderBeamColorVariant,
-} from "border-beam";
+} from 'border-beam'
 
-export type {
-  BorderBeamProps,
-  BorderBeamSize,
-  BorderBeamTheme,
-  BorderBeamColorVariant,
-};
+export type { BorderBeamProps, BorderBeamSize, BorderBeamTheme, BorderBeamColorVariant }
 
-export { BorderBeam };
-export default BorderBeam;
+export { BorderBeam }
+export default BorderBeam

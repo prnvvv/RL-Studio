@@ -7,7 +7,11 @@ from fastapi.testclient import TestClient
 
 from backend.api.app import create_app
 from backend.database.config import DatabaseConfig
-from backend.provenance.models import ArtifactRegistration, IncidentRegistration, RunRegistration
+from backend.provenance.models import (
+    ArtifactRegistration,
+    IncidentRegistration,
+    RunRegistration,
+)
 from backend.studio.session import Status, TrainingSession
 
 

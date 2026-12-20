@@ -78,15 +78,11 @@ def _is_project_scoped(message: str, *, has_history: bool) -> bool:
         return False
     if lower.startswith("/"):
         return True
+    # allow RL/project questions; still block obvious unrelated asks that merely mention "model"/"run" in generic way
     if any(term in lower for term in _PROJECT_TERMS):
-        # allow RL/project questions; still block obvious unrelated asks that merely mention "model"/"run" in generic way
-        if any(term in lower for term in _OUT_OF_SCOPE_TERMS):
-            return False
-        return True
+        return not any(term in lower for term in _OUT_OF_SCOPE_TERMS)
     # short follow-ups in an existing project conversation are allowed unless clearly out of scope
-    if has_history and len(lower) <= 280 and not any(term in lower for term in _OUT_OF_SCOPE_TERMS):
-        return True
-    return False
+    return bool(has_history and len(lower) <= 280 and not any(term in lower for term in _OUT_OF_SCOPE_TERMS))
 
 
 def _input_guardrail(message: str, *, has_history: bool) -> tuple[bool, str | None]:
