@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { LayoutPreferencesProvider } from '../contexts/LayoutPreferencesContext'
 import { ThemeProvider } from '../contexts/ThemeContext'
 import { SettingsPage } from './SettingsPage'
 
 function renderPage(path = '/settings') {
   render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[path]}>
-        <SettingsPage />
-      </MemoryRouter>
+      <LayoutPreferencesProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <SettingsPage />
+        </MemoryRouter>
+      </LayoutPreferencesProvider>
     </ThemeProvider>,
   )
 }
@@ -27,7 +30,7 @@ describe('SettingsPage', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     const links = within(nav).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Appearance'])
+    expect(links.map((link) => link.textContent)).toEqual(['Appearance', 'Layout'])
     expect(links[0]).toHaveAttribute('aria-current', 'page')
     expect(links[0]).toHaveAttribute('href', '/settings#appearance')
   })
