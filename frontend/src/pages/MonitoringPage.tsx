@@ -101,9 +101,7 @@ function correlateEvent(event: TimelineEvent): Correlation {
       ? (raw as Record<string, unknown>)
       : {}
   const timestep =
-    typeof record.timestep === 'number' && Number.isFinite(record.timestep)
-      ? record.timestep
-      : null
+    typeof record.timestep === 'number' && Number.isFinite(record.timestep) ? record.timestep : null
   const reward =
     typeof record.actual_reward === 'number' && Number.isFinite(record.actual_reward)
       ? record.actual_reward
@@ -243,11 +241,12 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
               onSelect={(event) => setCorrelated(correlateEvent(event))}
             />
           )}
-      </MonitoringPanel>
+        </MonitoringPanel>
 
-      <AnomalyDetectorPanel runId={runId ?? 'run'} metrics={historyReady ? history.metrics : null} />
-
-
+        <AnomalyDetectorPanel
+          runId={runId ?? 'run'}
+          metrics={historyReady ? history.metrics : null}
+        />
 
         {runId === null ? null : selected.run !== null ? (
           <CatalogLifecycleSection run={selected.run} />
