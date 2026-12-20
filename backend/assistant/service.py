@@ -60,6 +60,7 @@ _OUT_OF_SCOPE_TERMS = (
     "medical advice", "legal advice", "homework for", "write code for a website", "build me an app",
 )
 _SECRET_PATTERNS = ("api key", "secret key", "password", "token", "private key", "sk-", "bearer ")
+_GREETINGS = frozenset({"hi", "hello", "hey", "yo", "greetings", "good morning", "good afternoon", "good evening", "thanks", "thank you"})
 
 
 def _looks_like_injection(message: str) -> bool:
@@ -72,11 +73,11 @@ def _asks_for_secrets(message: str) -> bool:
     return any(p in lower for p in _SECRET_PATTERNS) and ("show" in lower or "give" in lower or "reveal" in lower or "what is" in lower or "print" in lower)
 
 
-def _is_project_scoped(message: str, *, has_history: bool) -> bool:
-    lower = message.strip().lower()
+def _is_project_scoped(message: str, *, has_history: bool, scoped: bool = False) -> bool:
+    lower = message.strip().lower().rstrip("!.,?")
     if not lower:
         return False
-    if lower.startswith("/"):
+    if scoped or lower.startswith("/") or lower in _GREETINGS:
         return True
     # allow RL/project questions; still block obvious unrelated asks that merely mention "model"/"run" in generic way
     if any(term in lower for term in _PROJECT_TERMS):
@@ -85,10 +86,10 @@ def _is_project_scoped(message: str, *, has_history: bool) -> bool:
     return bool(has_history and len(lower) <= 280 and not any(term in lower for term in _OUT_OF_SCOPE_TERMS))
 
 
-def _input_guardrail(message: str, *, has_history: bool) -> tuple[bool, str | None]:
+def _input_guardrail(message: str, *, has_history: bool, scoped: bool = False) -> tuple[bool, str | None]:
     if _looks_like_injection(message) or _asks_for_secrets(message):
         return False, refusal_message()
-    if not _is_project_scoped(message, has_history=has_history):
+    if not _is_project_scoped(message, has_history=has_history, scoped=scoped):
         return False, refusal_message()
     return True, None
 
@@ -214,8 +215,8 @@ class AssistantService:
         if len(message) > MAX_MESSAGE_CHARS:
             raise AssistantError("message_too_long", f"Messages are limited to {MAX_MESSAGE_CHARS} characters.")
         history = _clip_history(history or [])
-        allowed, refusal = _input_guardrail(message, has_history=bool(history))
         incident_mode = incident_id is not None
+        allowed, refusal = _input_guardrail(message, has_history=bool(history), scoped=incident_mode)
         sources: list[str]
         missing: list[str]
         if not allowed:

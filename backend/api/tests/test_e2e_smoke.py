@@ -12,11 +12,16 @@ from backend.provenance.models import (
     IncidentRegistration,
     RunRegistration,
 )
+from backend.studio.manager import SessionManager
 from backend.studio.session import Status, TrainingSession
 
 
 def test_e2e_smoke_project_session_verify_report(monkeypatch) -> None:
     """Lightweight API smoke: create project -> create/start Studio session -> poll metrics/events -> run verification -> load report/evaluation."""
+
+    # Use an isolated manager: the fake_start below leaves a RUNNING session that would otherwise
+    # block every later test through the single-trainer guard on the global singleton.
+    monkeypatch.setattr("backend.api.routers.studio.manager", SessionManager())
 
     def fake_start(self: TrainingSession) -> dict[str, object]:
         with self._lock:
