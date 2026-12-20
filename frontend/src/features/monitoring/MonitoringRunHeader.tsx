@@ -135,7 +135,7 @@ export function MonitoringRunHeader({
 
             onChange={(event) => selected.select(event.target.value)}
           >
-            {selected.runId === null ? <option value="">Resolving the latest runâ€¦</option> : null}
+            {selected.runId === null ? <option value="">Resolving the latest run...</option> : null}
 
             {options.map((r) => (
               <option key={r.run_id} value={r.run_id}>
@@ -151,7 +151,7 @@ export function MonitoringRunHeader({
 
             <dd>
               {run === null ? (
-                <span className="mon-runbar__muted">Loadingâ€¦</span>
+                <span className="mon-runbar__muted">Loading...</span>
               ) : (
                 <span className={`th-status th-status--${run.status}`}>{run.status}</span>
               )}
@@ -161,13 +161,13 @@ export function MonitoringRunHeader({
           <div>
             <dt>Agent</dt>
 
-            <dd>{run === null ? 'Loadingâ€¦' : agent}</dd>
+            <dd>{run === null ? 'Loading...' : agent}</dd>
           </div>
 
           <div>
             <dt>Environment</dt>
 
-            <dd>{run === null ? 'Loadingâ€¦' : env}</dd>
+            <dd>{run === null ? 'Loading...' : env}</dd>
           </div>
 
           <div>
@@ -191,7 +191,7 @@ export function MonitoringRunHeader({
           <span className="mon-runbar__idlabel">Run ID</span>
 
           <code className="mon-runbar__id" title={runId ?? undefined}>
-            {runId ?? 'â€”'}
+            {runId ?? '-'}
           </code>
 
           <button
