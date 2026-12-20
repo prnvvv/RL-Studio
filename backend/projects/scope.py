@@ -63,6 +63,10 @@ def owner_of_run(database: Database, run_id: str) -> str | None:
         return run_id[len(PROJECT_SCOPE_PREFIX):]
     with database.read() as db:
         row = db.execute("SELECT project_id FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+        if row is None:
+            row = db.execute(
+                "SELECT project_id FROM training_runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
     return None if row is None else row["project_id"]
 
 
