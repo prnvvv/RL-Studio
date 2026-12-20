@@ -1,12 +1,8 @@
 import { useLayoutPreferences } from '../../contexts/LayoutPreferencesContext'
 
 export function LayoutPreferencesSection() {
-  const {
-    sidebarCollapsed,
-    setSidebarCollapsed,
-    contentWidth,
-    setContentWidth,
-  } = useLayoutPreferences()
+  const { sidebarCollapsed, setSidebarCollapsed, contentWidth, setContentWidth } =
+    useLayoutPreferences()
 
   return (
     <div className="settings-preferences">
