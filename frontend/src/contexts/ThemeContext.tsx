@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 
-type Theme = 'dark' | 'light'
+export type Theme = 'dark' | 'light' | 'high-contrast'
 
 interface ThemeContextValue {
   theme: Theme
@@ -15,7 +15,7 @@ const THEME_STORAGE_KEY = 'self-healing-rl-studio-theme'
 function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'dark'
   const stored = window.localStorage.getItem(THEME_STORAGE_KEY) as Theme | null
-  if (stored === 'dark' || stored === 'light') return stored
+  if (stored === 'dark' || stored === 'light' || stored === 'high-contrast') return stored
   return 'dark'
 }
 
