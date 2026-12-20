@@ -3,6 +3,7 @@ import { ApplicationShell } from '../components/layout/ApplicationShell'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Panel } from '../components/ui/Panel'
 import { AppearanceSection } from '../features/settings/AppearanceSection'
+import { LayoutPreferencesSection } from '../features/settings/LayoutPreferencesSection'
 import { SystemStatusStrip } from '../features/settings/SystemStatusStrip'
 import {
   resolveSection,
@@ -63,7 +64,11 @@ export function SettingsPage() {
               </Panel>
             ) : (
               <Panel title={resolution.section.label} description={resolution.section.description}>
-                <AppearanceSection />
+                {resolution.section.id === 'layout' ? (
+                  <LayoutPreferencesSection />
+                ) : (
+                  <AppearanceSection />
+                )}
               </Panel>
             )}
 
