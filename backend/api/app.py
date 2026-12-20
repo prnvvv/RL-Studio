@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.core.config import settings
 from backend.database.config import DatabaseConfig
 from backend.database.connection import Database
+from backend.observability import configure as configure_observability
 from backend.projects.scope import enforce_project_scope
 from backend.verification.incidents.sink import ProvenanceIncidentSink
 from backend.workflow import WorkflowAutomation
@@ -22,6 +23,7 @@ from .routers import (
     diagnosis,
     evaluation,
     incidents,
+    observability,
     projects,
     provenance,
     recovery,
@@ -85,6 +87,7 @@ def create_app(config: DatabaseConfig | None = None) -> FastAPI:
         database = Database(database_config)
         database.initialize()
         app.state.database = database
+        configure_observability(database)
         app.state.services = build_services(database)
         _reconcile_training_history(database)
         automation = _install_automation(app, database)
@@ -150,6 +153,7 @@ def create_app(config: DatabaseConfig | None = None) -> FastAPI:
     # Advisory diagnosis is operational (not a documented Person 4 contract endpoint): kept out of the schema.
     app.include_router(diagnosis.router, include_in_schema=False, dependencies=scoped)
     app.include_router(incidents.router, include_in_schema=False, dependencies=scoped)
+    app.include_router(observability.router, include_in_schema=False, dependencies=scoped)
 
     # Operational endpoints are wired but kept out of the documented schema.
     app.include_router(runs.router, include_in_schema=False, dependencies=scoped)
