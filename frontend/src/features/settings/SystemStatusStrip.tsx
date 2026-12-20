@@ -49,7 +49,9 @@ export function SystemStatusStrip() {
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <span style={{ color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+      <span
+        style={{ color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}
+      >
         Runtime
       </span>
       {items.map(([name, ok]) => (

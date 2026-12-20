@@ -30,7 +30,10 @@ const COMMANDS = [
   { command: '/show-rewards', prompt: 'Show the recorded reward trend and explain what changed.' },
   { command: '/list-faults', prompt: 'List recorded faults or anomalies for this run.' },
   { command: '/explain-incident', prompt: 'Explain this incident from its recorded evidence.' },
-  { command: '/summarize-run', prompt: 'Summarize why this run succeeded or failed using recorded metrics and events.' },
+  {
+    command: '/summarize-run',
+    prompt: 'Summarize why this run succeeded or failed using recorded metrics and events.',
+  },
 ] as const
 
 const MAX_STORED = 40
@@ -65,7 +68,10 @@ function load(projectId: string | null): Message[] {
 
 function save(projectId: string | null, messages: Message[]): void {
   try {
-    window.sessionStorage.setItem(storageKey(projectId), JSON.stringify(messages.slice(-MAX_STORED)))
+    window.sessionStorage.setItem(
+      storageKey(projectId),
+      JSON.stringify(messages.slice(-MAX_STORED)),
+    )
   } catch {
     // not persisted; the conversation still works for this view
   }
@@ -239,11 +245,18 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
                 <span />
               </div>
               <p className="as-empty__title">RL Studio Assistant</p>
-              <p className="as-empty__sub">Project-scoped help for training, metrics, verification, diagnosis, and recovery.</p>
+              <p className="as-empty__sub">
+                Project-scoped help for training, metrics, verification, diagnosis, and recovery.
+              </p>
             </div>
             <div className="as-suggestions">
               {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" className="as-suggestion" onClick={() => void send(s)}>
+                <button
+                  key={s}
+                  type="button"
+                  className="as-suggestion"
+                  onClick={() => void send(s)}
+                >
                   {s}
                 </button>
               ))}
@@ -289,7 +302,11 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
             </div>
           ))
         )}
-        {pending ? <p role="status" className="sh-muted">The assistant is thinking…</p> : null}
+        {pending ? (
+          <p role="status" className="sh-muted">
+            The assistant is thinking…
+          </p>
+        ) : null}
       </div>
 
       {error ? (
@@ -323,7 +340,9 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
           {!listening ? (
             <>
               <label className="as-composer__field">
-                <span className="sr-only">{asking ? 'Ask about this incident' : 'Ask the assistant'}</span>
+                <span className="sr-only">
+                  {asking ? 'Ask about this incident' : 'Ask the assistant'}
+                </span>
                 <textarea
                   ref={inputRef}
                   className="as-composer__input"
@@ -360,7 +379,17 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
                     aria-pressed={listening}
                     onClick={() => setListening(true)}
                   >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
                       <rect x="9" y="2.5" width="6" height="12" rx="3" />
                       <path d="M5 11a7 7 0 0 0 14 0" />
                       <path d="M12 18v3.5" />
@@ -374,10 +403,26 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
                     aria-label="Send message"
                   >
                     {pending ? (
-                      <span className="as-send-btn__dots" aria-hidden="true"><span /><span /><span /></span>
+                      <span className="as-send-btn__dots" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
                     ) : (
-                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path d="M8 12.6667V3.33333M12.6667 8L8 3.33333L3.33333 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M8 12.6667V3.33333M12.6667 8L8 3.33333L3.33333 8"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
                       </svg>
                     )}
                   </button>
@@ -409,7 +454,9 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
                 }}
               />
               <div className="as-composer__bar">
-                <span className="as-composer__hint">Transcript will land in the composer for review.</span>
+                <span className="as-composer__hint">
+                  Transcript will land in the composer for review.
+                </span>
                 <div className="as-composer__actions">
                   <button
                     type="button"
@@ -426,7 +473,10 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
         </div>
       </BorderBeam>
 
-      <p className="as-disclaimer">Advisory only · Project-scoped assistant · Verification verdicts come from the deterministic engine.</p>
+      <p className="as-disclaimer">
+        Advisory only · Project-scoped assistant · Verification verdicts come from the deterministic
+        engine.
+      </p>
     </div>
   )
 }

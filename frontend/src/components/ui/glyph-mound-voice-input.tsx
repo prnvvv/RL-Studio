@@ -1,8 +1,16 @@
-"use client"
+'use client'
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 
-export type GlyphMoundVariant = "glyph" | "dots"
+export type GlyphMoundVariant = 'glyph' | 'dots'
 
 export interface GlyphMoundVoiceInputProps {
   /** "glyph": the mound is drawn in shimmering monospace characters. "dots": a dot matrix whose dot size follows the level. */
@@ -30,7 +38,7 @@ export interface GlyphMoundVoiceInputProps {
   showButton?: boolean
 }
 
-type Phase = "idle" | "listening" | "thinking" | "done" | "clearing"
+type Phase = 'idle' | 'listening' | 'thinking' | 'done' | 'clearing'
 
 // #region timeline
 export const T = {
@@ -63,23 +71,38 @@ export function clearSpan(words: number) {
   return (words - 1) * T.clearStagger + T.clearDur
 }
 
-export function makeTimeline(words: number, tap: number, preClear: boolean, loop: boolean): Timeline {
+export function makeTimeline(
+  words: number,
+  tap: number,
+  preClear: boolean,
+  loop: boolean,
+): Timeline {
   const spawns = Array.from({ length: words }, (_, i) => tap + T.firstWord + i * T.perWord)
   const last = spawns[spawns.length - 1] ?? tap + T.firstWord
   const think = last + T.thinkAfter
   const done = think + T.think
   const clear = loop ? done + T.hold : Infinity
   const placeholder = clear + clearSpan(words) + T.emptyGap
-  return { preClear, tap, spawns, fall: think - 0.9, think, done, clear, placeholder, next: placeholder + T.restBeforeTap }
+  return {
+    preClear,
+    tap,
+    spawns,
+    fall: think - 0.9,
+    think,
+    done,
+    clear,
+    placeholder,
+    next: placeholder + T.restBeforeTap,
+  }
 }
 
 export function phaseAt(tl: Timeline, t: number): Phase {
-  if (t < tl.tap) return tl.preClear ? "clearing" : "idle"
-  if (t < tl.think) return "listening"
-  if (t < tl.done) return "thinking"
-  if (t < tl.clear) return "done"
-  if (t < tl.placeholder) return "clearing"
-  return "idle"
+  if (t < tl.tap) return tl.preClear ? 'clearing' : 'idle'
+  if (t < tl.think) return 'listening'
+  if (t < tl.done) return 'thinking'
+  if (t < tl.clear) return 'done'
+  if (t < tl.placeholder) return 'clearing'
+  return 'idle'
 }
 
 export function stopEarly(tl: Timeline, t: number, loop: boolean): Timeline {
@@ -94,7 +117,16 @@ export function stopEarly(tl: Timeline, t: number, loop: boolean): Timeline {
   const done = think + T.think
   const clear = loop ? done + T.hold : Infinity
   const placeholder = clear + clearSpan(spawns.length) + T.emptyGap
-  return { ...tl, spawns, fall: Math.min(tl.fall, t), think, done, clear, placeholder, next: placeholder + T.restBeforeTap }
+  return {
+    ...tl,
+    spawns,
+    fall: Math.min(tl.fall, t),
+    think,
+    done,
+    clear,
+    placeholder,
+    next: placeholder + T.restBeforeTap,
+  }
 }
 // #endregion
 
@@ -109,9 +141,9 @@ const smooth = (v: number) => {
 }
 
 const TIER_FAINT = ".,:;~-=+'"
-const TIER_LOW = "()/|1?ijltfrxvnuczj"
-const TIER_MID = "JUYXCLQ0Zmwqpdbkhao"
-const TIER_HIGH = "*#%&8$BMW@"
+const TIER_LOW = '()/|1?ijltfrxvnuczj'
+const TIER_MID = 'JUYXCLQ0Zmwqpdbkhao'
+const TIER_HIGH = '*#%&8$BMW@'
 
 function pickChar(v: number) {
   const tier = v < 0.12 ? TIER_FAINT : v < 0.38 ? TIER_LOW : v < 0.62 ? TIER_MID : TIER_HIGH
@@ -132,20 +164,27 @@ interface Particle {
 }
 
 export default function GlyphMoundVoiceInput({
-  variant = "glyph",
-  phrase = "Remind me to send Client\u00a01 the case study, then book a quiet call with Client\u00a02 on Friday.",
-  placeholder = "Tap the key and speak",
-  listeningLabel = "Listening…",
+  variant = 'glyph',
+  phrase = 'Remind me to send Client\u00a01 the case study, then book a quiet call with Client\u00a02 on Friday.',
+  placeholder = 'Tap the key and speak',
+  listeningLabel = 'Listening…',
   autoPlay = true,
-  height = "100svh",
-  className = "",
+  height = '100svh',
+  className = '',
   onTranscript,
   embedded = false,
   active,
   onActiveChange,
   showButton = true,
 }: GlyphMoundVoiceInputProps) {
-  const words = useMemo(() => phrase.trim().split(/[ \t\r\n]+/).filter(Boolean), [phrase])
+  const words = useMemo(
+    () =>
+      phrase
+        .trim()
+        .split(/[ \t\r\n]+/)
+        .filter(Boolean),
+    [phrase],
+  )
 
   const cardRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -154,7 +193,7 @@ export default function GlyphMoundVoiceInput({
   const listenPhRef = useRef<HTMLSpanElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
 
-  const [phase, setPhase] = useState<Phase>("idle")
+  const [phase, setPhase] = useState<Phase>('idle')
   const [seconds, setSeconds] = useState(0)
 
   const eng = useRef({
@@ -164,9 +203,9 @@ export default function GlyphMoundVoiceInput({
     spawned: 0,
     particles: [] as Particle[],
     chars: [] as string[],
-    color: "244,244,244",
+    color: '244,244,244',
     dark: true,
-    phase: "idle" as Phase,
+    phase: 'idle' as Phase,
     seconds: -1,
     reported: false,
     reduced: false,
@@ -192,14 +231,14 @@ export default function GlyphMoundVoiceInput({
   const onPress = useCallback(() => {
     const e = eng.current
     const t = e.clock - e.t0
-    const p = e.tl ? phaseAt(e.tl, t) : "idle"
-    if (p === "listening" && e.tl) {
+    const p = e.tl ? phaseAt(e.tl, t) : 'idle'
+    if (p === 'listening' && e.tl) {
       e.tl = stopEarly(e.tl, t, propsRef.current.autoPlay)
       onActiveChange?.(false)
       return
     }
-    if (p === "thinking") return
-    const hasText = p === "done" || p === "clearing"
+    if (p === 'thinking') return
+    const hasText = p === 'done' || p === 'clearing'
     begin(hasText, hasText ? clearSpan(propsRef.current.words.length) + 0.25 : 0.12)
     onActiveChange?.(true)
   }, [begin, onActiveChange])
@@ -208,12 +247,12 @@ export default function GlyphMoundVoiceInput({
     if (active === undefined) return
     const e = eng.current
     const t = e.clock - e.t0
-    const p = e.tl ? phaseAt(e.tl, t) : "idle"
-    if (active && p !== "listening" && p !== "thinking") {
-      const hasText = p === "done" || p === "clearing"
+    const p = e.tl ? phaseAt(e.tl, t) : 'idle'
+    if (active && p !== 'listening' && p !== 'thinking') {
+      const hasText = p === 'done' || p === 'clearing'
       begin(hasText, hasText ? clearSpan(propsRef.current.words.length) + 0.25 : 0.12)
     }
-    if (!active && p === "listening" && e.tl) {
+    if (!active && p === 'listening' && e.tl) {
       e.tl = stopEarly(e.tl, t, propsRef.current.autoPlay)
     }
   }, [active, begin])
@@ -222,13 +261,13 @@ export default function GlyphMoundVoiceInput({
     const card = cardRef.current
     const canvas = canvasRef.current
     if (!card || !canvas) return
-    const ctx = canvas.getContext("2d")
+    const ctx = canvas.getContext('2d')
     if (!ctx) return
     const e = eng.current
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     e.reduced = mq.matches
     const onMq = () => (e.reduced = mq.matches)
-    mq.addEventListener?.("change", onMq)
+    mq.addEventListener?.('change', onMq)
 
     let w = 0
     let h = 0
@@ -240,15 +279,15 @@ export default function GlyphMoundVoiceInput({
       h = r.height
       canvas.width = Math.round(w * dpr)
       canvas.height = Math.round(h * dpr)
-      canvas.style.width = w + "px"
-      canvas.style.height = h + "px"
+      canvas.style.width = w + 'px'
+      canvas.style.height = h + 'px'
     }
     resize()
     const ro = new ResizeObserver(resize)
     ro.observe(card)
 
     const readColor = () => {
-      e.color = "244,244,244"
+      e.color = '244,244,244'
       e.dark = true
     }
     readColor()
@@ -261,7 +300,8 @@ export default function GlyphMoundVoiceInput({
     let last = performance.now()
     let frame = 0
 
-    const moundCentre = (t: number) => w * (0.52 + 0.035 * Math.sin(t * 0.9) + 0.02 * Math.sin(t * 2.3 + 1))
+    const moundCentre = (t: number) =>
+      w * (0.52 + 0.035 * Math.sin(t * 0.9) + 0.02 * Math.sin(t * 2.3 + 1))
 
     const shape = (x: number, t: number, still: boolean) => {
       const c = still ? w * 0.52 : moundCentre(t)
@@ -271,10 +311,14 @@ export default function GlyphMoundVoiceInput({
       const so = still ? w * 0.08 : w * 0.1 * Math.sin(t * 1.3 + 1)
       const sec = 0.3 * Math.exp(-(((x - c - so) / (w * 0.06)) ** 2))
       const so2 = still ? -w * 0.12 : -w * 0.14 * Math.sin(t * 0.7 + 2)
-      const third = still ? 0 : 0.22 * Math.max(0, Math.sin(t * 1.9)) * Math.exp(-(((x - c - so2) / (w * 0.05)) ** 2))
+      const third = still
+        ? 0
+        : 0.22 * Math.max(0, Math.sin(t * 1.9)) * Math.exp(-(((x - c - so2) / (w * 0.05)) ** 2))
       const loud = still
         ? 1
-        : 0.7 + 0.22 * (0.5 + 0.5 * Math.sin(t * 8.3)) * (0.5 + 0.5 * Math.sin(t * 2.9 + 1)) + 0.08 * Math.sin(t * 11.3 + x * 0.035)
+        : 0.7 +
+          0.22 * (0.5 + 0.5 * Math.sin(t * 8.3)) * (0.5 + 0.5 * Math.sin(t * 2.9 + 1)) +
+          0.08 * Math.sin(t * 11.3 + x * 0.035)
       return ((0.6 * tri + 0.4 * gau + sec + third) / 1.05) * loud
     }
 
@@ -296,16 +340,16 @@ export default function GlyphMoundVoiceInput({
         t = 0
       }
 
-      const ph: Phase = tl ? phaseAt(tl, t) : "idle"
+      const ph: Phase = tl ? phaseAt(tl, t) : 'idle'
       if (ph !== e.phase) {
         e.phase = ph
         setPhase(ph)
-        if (ph === "done" && !e.reported) {
+        if (ph === 'done' && !e.reported) {
           e.reported = true
-          report?.(ws.join(" "))
+          report?.(ws.join(' '))
         }
       }
-      const secs = tl && ph === "listening" ? Math.floor(Math.max(0, t - tl.tap)) : 0
+      const secs = tl && ph === 'listening' ? Math.floor(Math.max(0, t - tl.tap)) : 0
       if (secs !== e.seconds) {
         e.seconds = secs
         setSeconds(secs)
@@ -315,12 +359,15 @@ export default function GlyphMoundVoiceInput({
       const idleOp = !tl
         ? 1
         : t < tl.tap
-          ? tl.preClear ? 0 : 1 - smooth((t - (tl.tap - 0.12)) / 0.12)
+          ? tl.preClear
+            ? 0
+            : 1 - smooth((t - (tl.tap - 0.12)) / 0.12)
           : smooth((t - tl.placeholder) / 0.4)
-      const firstSpawn = tl ? tl.spawns[0] ?? tl.think : 0
-      const listenOp = tl && t >= tl.tap && t < tl.think + 0.3
-        ? smooth((t - tl.tap - 0.12) / 0.15) * (1 - smooth((t - firstSpawn - 0.05) / 0.3))
-        : 0
+      const firstSpawn = tl ? (tl.spawns[0] ?? tl.think) : 0
+      const listenOp =
+        tl && t >= tl.tap && t < tl.think + 0.3
+          ? smooth((t - tl.tap - 0.12) / 0.15) * (1 - smooth((t - firstSpawn - 0.05) / 0.3))
+          : 0
       if (idlePhRef.current) idlePhRef.current.style.opacity = String(idleOp)
       if (listenPhRef.current) listenPhRef.current.style.opacity = String(listenOp)
 
@@ -350,13 +397,13 @@ export default function GlyphMoundVoiceInput({
           }
         }
         el.style.opacity = op.toFixed(3)
-        el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : "none"
-        el.style.transform = lift < -0.05 ? `translateY(${lift.toFixed(2)}px)` : ""
+        el.style.filter = blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none'
+        el.style.transform = lift < -0.05 ? `translateY(${lift.toFixed(2)}px)` : ''
       }
 
       if (buttonRef.current && tl && !reduced) {
         const k = Math.exp(-(((t - tl.tap) / 0.07) ** 2))
-        buttonRef.current.style.transform = k > 0.01 ? `scale(${(1 - 0.08 * k).toFixed(3)})` : ""
+        buttonRef.current.style.transform = k > 0.01 ? `scale(${(1 - 0.08 * k).toFixed(3)})` : ''
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -373,16 +420,16 @@ export default function GlyphMoundVoiceInput({
       const base = h - 6
 
       if (env > 0.005) {
-        if (v === "glyph") {
+        if (v === 'glyph') {
           const cw = 5.0
           const rh = 7.6
           const cols = Math.floor((w - 8) / cw)
           const x0 = (w - cols * cw) / 2
           const rows = 12
-          if (e.chars.length !== cols * rows) e.chars = new Array(cols * rows).fill("")
+          if (e.chars.length !== cols * rows) e.chars = new Array(cols * rows).fill('')
           ctx.font = `500 7.8px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`
-          ctx.textAlign = "center"
-          ctx.textBaseline = "middle"
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
           const c = still ? w * 0.52 : moundCentre(t)
           for (let ci = 0; ci < cols; ci++) {
             const x = x0 + (ci + 0.5) * cw
@@ -427,12 +474,14 @@ export default function GlyphMoundVoiceInput({
               const yc = r * pitch + pitch / 2
               const d = hp - yc
               let lv = d > 0 ? clamp01(d / (30 * Math.max(0.45, env)) + 0.12) : -1
-              if (r === 0 && floor > 0.2) lv = Math.max(lv, 0.1 + 0.35 * floor * (0.6 + 0.4 * Math.sin(ci * 1.7 + t * 6)))
+              if (r === 0 && floor > 0.2)
+                lv = Math.max(lv, 0.1 + 0.35 * floor * (0.6 + 0.4 * Math.sin(ci * 1.7 + t * 6)))
               let rad: number
               let alpha: number
               if (lv < 0) {
                 if (d < -10 || still || Math.abs(x - c) > w * 0.34) continue
-                const seed = Math.sin((ci * rows + r) * 12.9898 + Math.floor(t * 9) * 78.233) * 43758.5453
+                const seed =
+                  Math.sin((ci * rows + r) * 12.9898 + Math.floor(t * 9) * 78.233) * 43758.5453
                 if (seed - Math.floor(seed) > 0.12 * env) continue
                 rad = 0.5
                 alpha = 0.35 * env
@@ -472,11 +521,13 @@ export default function GlyphMoundVoiceInput({
               word: i,
               born: tl.spawns[i] + Math.random() * 0.3,
               dur: 0.42 + Math.random() * 0.22,
-              x0: sx, y0: sy,
+              x0: sx,
+              y0: sy,
               cx: (sx + x1) / 2 + (Math.random() - 0.3) * 50,
               cy: Math.min(sy, y1) - 6 - Math.random() * 26,
-              x1, y1,
-              size: v === "glyph" ? 1.5 + Math.random() * 1.1 : 0.9 + Math.random() * 0.8,
+              x1,
+              y1,
+              size: v === 'glyph' ? 1.5 + Math.random() * 1.1 : 0.9 + Math.random() * 0.8,
             })
           }
         }
@@ -484,12 +535,18 @@ export default function GlyphMoundVoiceInput({
         const at = (p: Particle, u: number) => {
           const q = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2
           const a = 1 - q
-          return [a * a * p.x0 + 2 * a * q * p.cx + q * q * p.x1, a * a * p.y0 + 2 * a * q * p.cy + q * q * p.y1]
+          return [
+            a * a * p.x0 + 2 * a * q * p.cx + q * q * p.x1,
+            a * a * p.y0 + 2 * a * q * p.cy + q * q * p.y1,
+          ]
         }
         const keep: Particle[] = []
         for (const p of e.particles) {
           const age = t - p.born
-          if (age < 0) { keep.push(p); continue }
+          if (age < 0) {
+            keep.push(p)
+            continue
+          }
           const u = age / p.dur
           if (u > 1.45) continue
           keep.push(p)
@@ -510,18 +567,20 @@ export default function GlyphMoundVoiceInput({
             ctx.stroke()
           }
           ctx.fillStyle = `rgba(${col},${(0.95 * fade).toFixed(3)})`
-          if (v === "glyph") ctx.fillRect(x + jx - p.size / 2, y + jy - p.size / 2, p.size, p.size)
+          if (v === 'glyph') ctx.fillRect(x + jx - p.size / 2, y + jy - p.size / 2, p.size, p.size)
           else {
-            ctx.beginPath(); ctx.arc(x + jx, y + jy, p.size, 0, Math.PI * 2); ctx.fill()
+            ctx.beginPath()
+            ctx.arc(x + jx, y + jy, p.size, 0, Math.PI * 2)
+            ctx.fill()
           }
         }
         e.particles = keep
       }
 
-      if ("filter" in ctx) {
+      if ('filter' in ctx) {
         ctx.save()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
-        ctx.globalCompositeOperation = e.dark ? "lighter" : "source-over"
+        ctx.globalCompositeOperation = e.dark ? 'lighter' : 'source-over'
         ctx.globalAlpha = e.dark ? 0.7 : 0.22
         ctx.filter = `blur(${(3 * dpr).toFixed(1)}px)`
         ctx.drawImage(canvas, 0, 0)
@@ -534,143 +593,239 @@ export default function GlyphMoundVoiceInput({
       cancelAnimationFrame(raf)
       ro.disconnect()
       io.disconnect()
-      mq.removeEventListener?.("change", onMq)
+      mq.removeEventListener?.('change', onMq)
     }
   }, [begin])
 
-  const live = phase === "listening" || phase === "thinking"
-  const statusRef = useRef("0:00")
-  if (phase === "thinking") statusRef.current = "thinking"
-  else if (phase === "listening") statusRef.current = `0:${String(Math.min(59, seconds)).padStart(2, "0")}`
+  const live = phase === 'listening' || phase === 'thinking'
+  const statusRef = useRef('0:00')
+  if (phase === 'thinking') statusRef.current = 'thinking'
+  else if (phase === 'listening')
+    statusRef.current = `0:${String(Math.min(59, seconds)).padStart(2, '0')}`
   const status = statusRef.current
-  const label = phase === "listening" ? "Stop dictation" : phase === "thinking" ? "Transcribing" : "Start dictation"
+  const label =
+    phase === 'listening'
+      ? 'Stop dictation'
+      : phase === 'thinking'
+        ? 'Transcribing'
+        : 'Start dictation'
 
   const iconWrap = (on: boolean): CSSProperties => ({
-    position: "absolute",
+    position: 'absolute',
     inset: 0,
-    display: "grid",
-    placeItems: "center",
+    display: 'grid',
+    placeItems: 'center',
     opacity: on ? 1 : 0,
-    transform: on ? "scale(1)" : "scale(0.75)",
-    transition: "opacity 180ms ease, transform 180ms ease",
-    pointerEvents: "none",
+    transform: on ? 'scale(1)' : 'scale(0.75)',
+    transition: 'opacity 180ms ease, transform 180ms ease',
+    pointerEvents: 'none',
   })
 
   return (
     <div
       className={className}
-      style={{
-        position: "relative",
-        display: "flex",
-        width: "100%",
-        alignItems: "center",
-        justifyContent: embedded ? "flex-start" : "center",
-        padding: "0",
-        minHeight: embedded ? 0 : typeof height === "number" ? Math.min(height, 200) : 160,
-        height,
-        colorScheme: "dark",
-      } as CSSProperties}
+      style={
+        {
+          position: 'relative',
+          display: 'flex',
+          width: '100%',
+          alignItems: 'center',
+          justifyContent: embedded ? 'flex-start' : 'center',
+          padding: '0',
+          minHeight: embedded ? 0 : typeof height === 'number' ? Math.min(height, 200) : 160,
+          height,
+          colorScheme: 'dark',
+        } as CSSProperties
+      }
     >
       <div
         ref={cardRef}
         style={{
-          position: "relative",
-          width: "100%",
-          maxWidth: embedded ? "100%" : "min(440px, 100%)",
+          position: 'relative',
+          width: '100%',
+          maxWidth: embedded ? '100%' : 'min(440px, 100%)',
           height: embedded ? 120 : 136,
-          overflow: "hidden",
-          color: "var(--text-primary)",
+          overflow: 'hidden',
+          color: 'var(--text-primary)',
           borderRadius: embedded ? 14 : 22,
-          background: embedded ? "transparent" : "color-mix(in oklab, var(--text-primary) 7%, var(--bg-primary))",
+          background: embedded
+            ? 'transparent'
+            : 'color-mix(in oklab, var(--text-primary) 7%, var(--bg-primary))',
           boxShadow: embedded
-            ? "none"
-            : "inset 0 1px 0 color-mix(in oklab, var(--text-primary) 6%, transparent), 0 0 0 1px var(--border-primary), 0 24px 48px -16px rgba(0,0,0,0.45)",
+            ? 'none'
+            : 'inset 0 1px 0 color-mix(in oklab, var(--text-primary) 6%, transparent), 0 0 0 1px var(--border-primary), 0 24px 48px -16px rgba(0,0,0,0.45)',
         }}
       >
         <div
-          style={{ position: "absolute", left: 18, top: 15, right: 92, fontSize: 14, lineHeight: "19.5px", maxHeight: 78, overflow: "hidden", userSelect: "none" }}
+          style={{
+            position: 'absolute',
+            left: 18,
+            top: 15,
+            right: 92,
+            fontSize: 14,
+            lineHeight: '19.5px',
+            maxHeight: 78,
+            overflow: 'hidden',
+            userSelect: 'none',
+          }}
           aria-live="polite"
         >
           <span
             ref={idlePhRef}
-            aria-hidden={phase !== "idle"}
-            style={{ position: "absolute", left: 0, top: 0, whiteSpace: "nowrap", color: "var(--text-muted)", opacity: 1, pointerEvents: "none" }}
+            aria-hidden={phase !== 'idle'}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              whiteSpace: 'nowrap',
+              color: 'var(--text-muted)',
+              opacity: 1,
+              pointerEvents: 'none',
+            }}
           >
             {placeholder}
           </span>
           <span
             ref={listenPhRef}
             aria-hidden
-            style={{ position: "absolute", left: 0, top: 0, whiteSpace: "nowrap", color: "var(--text-muted)", opacity: 0, pointerEvents: "none" }}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              whiteSpace: 'nowrap',
+              color: 'var(--text-muted)',
+              opacity: 0,
+              pointerEvents: 'none',
+            }}
           >
             {listeningLabel}
           </span>
-          <p style={{ position: "relative", margin: 0, color: "color-mix(in oklab, var(--text-primary) 92%, transparent)" }}>
+          <p
+            style={{
+              position: 'relative',
+              margin: 0,
+              color: 'color-mix(in oklab, var(--text-primary) 92%, transparent)',
+            }}
+          >
             {words.map((wd, i) => (
               <Fragment key={i}>
                 <span
-                  ref={(el) => { wordRefs.current[i] = el }}
-                  style={{ display: "inline-block", opacity: 0 }}
+                  ref={(el) => {
+                    wordRefs.current[i] = el
+                  }}
+                  style={{ display: 'inline-block', opacity: 0 }}
                 >
                   {wd}
                 </span>
-                {i < words.length - 1 ? " " : null}
+                {i < words.length - 1 ? ' ' : null}
               </Fragment>
             ))}
           </p>
         </div>
 
-        <canvas ref={canvasRef} aria-hidden style={{ pointerEvents: "none", position: "absolute", left: 0, top: 0 }} />
+        <canvas
+          ref={canvasRef}
+          aria-hidden
+          style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0 }}
+        />
 
         <div
-          style={{ position: "absolute", right: 19, top: 15, height: 19.5, display: "flex", alignItems: "center", gap: 5, fontSize: 11, fontVariantNumeric: "tabular-nums", color: "var(--text-muted)", opacity: live ? 1 : 0, transition: "opacity 300ms ease" }}
+          style={{
+            position: 'absolute',
+            right: 19,
+            top: 15,
+            height: 19.5,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            fontSize: 11,
+            fontVariantNumeric: 'tabular-nums',
+            color: 'var(--text-muted)',
+            opacity: live ? 1 : 0,
+            transition: 'opacity 300ms ease',
+          }}
           aria-hidden={!live}
         >
           <span
-            className={status === "thinking" ? "gmv-pulse" : ""}
-            style={{ display: "block", borderRadius: 999, background: "var(--text-primary)", width: 5, height: 5 }}
+            className={status === 'thinking' ? 'gmv-pulse' : ''}
+            style={{
+              display: 'block',
+              borderRadius: 999,
+              background: 'var(--text-primary)',
+              width: 5,
+              height: 5,
+            }}
           />
           <span>{status}</span>
         </div>
 
-        {showButton ? <button
-          ref={buttonRef}
-          type="button"
-          onClick={onPress}
-          aria-label={label}
-          style={{
-            position: "absolute",
-            right: 14,
-            bottom: 21,
-            width: 41,
-            height: 41,
-            display: "grid",
-            placeItems: "center",
-            borderRadius: 999,
-            border: "1px solid var(--border-primary)",
-            background: "color-mix(in oklab, var(--text-primary) 14%, var(--bg-primary))",
-            color: "var(--text-primary)",
-            cursor: "pointer",
-          }}
-        >
-          <span style={iconWrap(!live)}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="9" y="2.5" width="6" height="12" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0" />
-              <path d="M12 18v3.5" />
-            </svg>
-          </span>
-          <span style={iconWrap(phase === "listening")}>
-            <span style={{ display: "block", background: "var(--text-primary)", width: 11, height: 11, borderRadius: 2.5 }} />
-          </span>
-          <span style={iconWrap(phase === "thinking")}>
-            <span style={{ display: "flex", gap: 3 }}>
-              {[0, 1, 2].map((d) => (
-                <span key={d} style={{ display: "block", borderRadius: 999, background: "var(--text-primary)", width: 3.5, height: 3.5 }} />
-              ))}
+        {showButton ? (
+          <button
+            ref={buttonRef}
+            type="button"
+            onClick={onPress}
+            aria-label={label}
+            style={{
+              position: 'absolute',
+              right: 14,
+              bottom: 21,
+              width: 41,
+              height: 41,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 999,
+              border: '1px solid var(--border-primary)',
+              background: 'color-mix(in oklab, var(--text-primary) 14%, var(--bg-primary))',
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+            }}
+          >
+            <span style={iconWrap(!live)}>
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <rect x="9" y="2.5" width="6" height="12" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0" />
+                <path d="M12 18v3.5" />
+              </svg>
             </span>
-          </span>
-        </button> : null}
+            <span style={iconWrap(phase === 'listening')}>
+              <span
+                style={{
+                  display: 'block',
+                  background: 'var(--text-primary)',
+                  width: 11,
+                  height: 11,
+                  borderRadius: 2.5,
+                }}
+              />
+            </span>
+            <span style={iconWrap(phase === 'thinking')}>
+              <span style={{ display: 'flex', gap: 3 }}>
+                {[0, 1, 2].map((d) => (
+                  <span
+                    key={d}
+                    style={{
+                      display: 'block',
+                      borderRadius: 999,
+                      background: 'var(--text-primary)',
+                      width: 3.5,
+                      height: 3.5,
+                    }}
+                  />
+                ))}
+              </span>
+            </span>
+          </button>
+        ) : null}
 
         <style>{`
           @keyframes gmv-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.3 } }

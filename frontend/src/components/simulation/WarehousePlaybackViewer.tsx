@@ -50,12 +50,7 @@ export function WarehousePlaybackViewer({
           {title}
         </h2>
       )}
-      <WarehouseReplay
-        query={query.state}
-        runId={runId}
-        options={options}
-        onToggle={setOptions}
-      />
+      <WarehouseReplay query={query.state} runId={runId} options={options} onToggle={setOptions} />
     </div>
   )
 }
