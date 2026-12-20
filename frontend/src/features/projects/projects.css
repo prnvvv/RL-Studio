@@ -49,7 +49,7 @@
 .pj-eyebrow {
   margin: 0 0 8px;
   font-family: var(--ls-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ls-faint);
@@ -67,7 +67,7 @@
 .pj-sub {
   margin: 10px 0 0;
   max-width: 56ch;
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.55;
   color: var(--ls-dim);
 }
@@ -88,7 +88,7 @@
   background: transparent;
   color: var(--ls-text);
   font-family: var(--ls-sans);
-  font-size: 13px;
+  font-size: var(--text-base);
   cursor: pointer;
   text-decoration: none;
   transition:
@@ -154,7 +154,7 @@
 
 .pj-card__name {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--ls-text);
   overflow-wrap: anywhere;
@@ -162,7 +162,7 @@
 
 .pj-card__desc {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-base);
   line-height: 1.5;
   color: var(--ls-dim);
   overflow-wrap: anywhere;
@@ -179,7 +179,7 @@
   border: 1px solid var(--ls-line);
   border-radius: 999px;
   font-family: var(--ls-mono);
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ls-dim);
 }
 
@@ -197,13 +197,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ls-dim);
 }
 
 .pj-meta dt {
   font-family: var(--ls-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ls-faint);
@@ -233,14 +233,14 @@
 
 .pj-state h2 {
   margin: 0 0 6px;
-  font-size: 18px;
+  font-size: var(--text-xl);
   color: var(--ls-text);
 }
 
 .pj-state p {
   margin: 0 auto 16px;
   max-width: 52ch;
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.55;
 }
 
@@ -272,12 +272,12 @@
 
 .pj-dialog h2 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: var(--text-xl);
 }
 
 .pj-dialog__lead {
   margin: 0 0 16px;
-  font-size: 13px;
+  font-size: var(--text-base);
   color: var(--ls-dim);
   line-height: 1.5;
 }
@@ -297,13 +297,13 @@
 
 .pj-field > label,
 .pj-field > .pj-label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ls-text);
 }
 
 .pj-hint {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ls-faint);
   line-height: 1.45;
 }
@@ -319,7 +319,7 @@
   background: var(--lp-bg-2);
   color: var(--ls-text);
   font-family: var(--ls-sans);
-  font-size: 13px;
+  font-size: var(--text-base);
   transition: border-color 160ms ease;
 }
 
@@ -346,7 +346,7 @@
   padding: 8px 12px;
   border: 1px dashed var(--ls-hair);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ls-text);
 }
 
@@ -638,4 +638,20 @@
   .project-chip {
     max-width: 120px;
   }
+}
+
+.pw-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  border: 1px solid var(--border-primary);
+  border-radius: 50%;
+  background: var(--bg-selected);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  vertical-align: middle;
 }
