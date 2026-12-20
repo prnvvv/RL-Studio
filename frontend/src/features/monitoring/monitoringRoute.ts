@@ -9,13 +9,7 @@ export function monitoringSearch(runId: string | null, incidentId?: string | nul
 }
 
 export type MonitoringTab =
-  | 'overview'
-  | 'events'
-  | 'logs'
-  | 'alerts'
-  | 'diagnostics'
-  | 'history'
-  | 'verification'
+  'overview' | 'events' | 'logs' | 'alerts' | 'diagnostics' | 'history' | 'verification'
 
 const TAB_PATHS: Record<MonitoringTab, string> = {
   overview: '/monitoring',
