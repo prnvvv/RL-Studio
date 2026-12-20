@@ -20,6 +20,14 @@ export interface GlyphMoundVoiceInputProps {
   className?: string
   /** Called once a take finishes, with the full transcript. */
   onTranscript?: (text: string) => void
+  /** Render without outer stage padding; fits inside an existing composer. */
+  embedded?: boolean
+  /** Start/stop externally when embedded. */
+  active?: boolean
+  /** Called when the user presses stop/mic inside the component. */
+  onActiveChange?: (active: boolean) => void
+  /** Hide the internal action button (when the parent renders its own). */
+  showButton?: boolean
 }
 
 type Phase = "idle" | "listening" | "thinking" | "done" | "clearing"
@@ -132,6 +140,10 @@ export default function GlyphMoundVoiceInput({
   height = "100svh",
   className = "",
   onTranscript,
+  embedded = false,
+  active,
+  onActiveChange,
+  showButton = true,
 }: GlyphMoundVoiceInputProps) {
   const words = useMemo(() => phrase.trim().split(/[ \t\r\n]+/).filter(Boolean), [phrase])
 
@@ -177,18 +189,34 @@ export default function GlyphMoundVoiceInput({
     else eng.current.tl = null
   }, [autoPlay, words, begin])
 
-  const onPress = () => {
+  const onPress = useCallback(() => {
     const e = eng.current
     const t = e.clock - e.t0
     const p = e.tl ? phaseAt(e.tl, t) : "idle"
     if (p === "listening" && e.tl) {
       e.tl = stopEarly(e.tl, t, propsRef.current.autoPlay)
+      onActiveChange?.(false)
       return
     }
     if (p === "thinking") return
     const hasText = p === "done" || p === "clearing"
     begin(hasText, hasText ? clearSpan(propsRef.current.words.length) + 0.25 : 0.12)
-  }
+    onActiveChange?.(true)
+  }, [begin, onActiveChange])
+
+  useEffect(() => {
+    if (active === undefined) return
+    const e = eng.current
+    const t = e.clock - e.t0
+    const p = e.tl ? phaseAt(e.tl, t) : "idle"
+    if (active && p !== "listening" && p !== "thinking") {
+      const hasText = p === "done" || p === "clearing"
+      begin(hasText, hasText ? clearSpan(propsRef.current.words.length) + 0.25 : 0.12)
+    }
+    if (!active && p === "listening" && e.tl) {
+      e.tl = stopEarly(e.tl, t, propsRef.current.autoPlay)
+    }
+  }, [active, begin])
 
   useEffect(() => {
     const card = cardRef.current
@@ -536,9 +564,9 @@ export default function GlyphMoundVoiceInput({
         display: "flex",
         width: "100%",
         alignItems: "center",
-        justifyContent: "center",
+        justifyContent: embedded ? "flex-start" : "center",
         padding: "0",
-        minHeight: typeof height === "number" ? Math.min(height, 200) : 160,
+        minHeight: embedded ? 0 : typeof height === "number" ? Math.min(height, 200) : 160,
         height,
         colorScheme: "dark",
       } as CSSProperties}
@@ -548,14 +576,15 @@ export default function GlyphMoundVoiceInput({
         style={{
           position: "relative",
           width: "100%",
-          maxWidth: "min(440px, 100%)",
-          height: 136,
+          maxWidth: embedded ? "100%" : "min(440px, 100%)",
+          height: embedded ? 120 : 136,
           overflow: "hidden",
           color: "var(--text-primary)",
-          borderRadius: 22,
-          background: "color-mix(in oklab, var(--text-primary) 7%, var(--bg-primary))",
-          boxShadow:
-            "inset 0 1px 0 color-mix(in oklab, var(--text-primary) 6%, transparent), 0 0 0 1px var(--border-primary), 0 24px 48px -16px rgba(0,0,0,0.45)",
+          borderRadius: embedded ? 14 : 22,
+          background: embedded ? "transparent" : "color-mix(in oklab, var(--text-primary) 7%, var(--bg-primary))",
+          boxShadow: embedded
+            ? "none"
+            : "inset 0 1px 0 color-mix(in oklab, var(--text-primary) 6%, transparent), 0 0 0 1px var(--border-primary), 0 24px 48px -16px rgba(0,0,0,0.45)",
         }}
       >
         <div
@@ -604,7 +633,7 @@ export default function GlyphMoundVoiceInput({
           <span>{status}</span>
         </div>
 
-        <button
+        {showButton ? <button
           ref={buttonRef}
           type="button"
           onClick={onPress}
@@ -641,7 +670,7 @@ export default function GlyphMoundVoiceInput({
               ))}
             </span>
           </span>
-        </button>
+        </button> : null}
 
         <style>{`
           @keyframes gmv-pulse { 0%, 100% { opacity: 1 } 50% { opacity: 0.3 } }
