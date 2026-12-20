@@ -302,9 +302,7 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
             type="button"
             className="sh-btn"
             title={item.prompt}
-            onClick={() =>
-              setDraft(commandText(item.prompt, projectId, runId, asking))
-            }
+            onClick={() => setDraft(commandText(item.prompt, projectId, runId, asking))}
           >
             {item.command}
           </button>
