@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { StatusBadge } from '../../components/ui/StatusBadge'
+import GlyphMoundVoiceInput from '../../components/ui/glyph-mound-voice-input'
+import { BorderBeam } from '../../components/ui/border-beam'
 import {
   createAssistantService,
   type AssistantService,
@@ -23,18 +27,9 @@ const SUGGESTIONS = [
 ]
 
 const COMMANDS = [
-  {
-    command: '/show-rewards',
-    prompt: 'Show the recorded reward trend and explain what changed.',
-  },
-  {
-    command: '/list-faults',
-    prompt: 'List recorded faults or anomalies for this run.',
-  },
-  {
-    command: '/explain-incident',
-    prompt: 'Explain this incident from its recorded evidence.',
-  },
+  { command: '/show-rewards', prompt: 'Show the recorded reward trend and explain what changed.' },
+  { command: '/list-faults', prompt: 'List recorded faults or anomalies for this run.' },
+  { command: '/explain-incident', prompt: 'Explain this incident from its recorded evidence.' },
   {
     command: '/summarize-run',
     prompt: 'Summarize why this run succeeded or failed using recorded metrics and events.',
@@ -42,20 +37,6 @@ const COMMANDS = [
 ] as const
 
 const MAX_STORED = 40
-
-function storageKey(projectId: string | null): string {
-  return `rl-studio.assistant.${projectId ?? 'none'}`
-}
-
-function load(projectId: string | null): Message[] {
-  try {
-    const raw = window.sessionStorage.getItem(storageKey(projectId))
-    const parsed = raw === null ? [] : (JSON.parse(raw) as Message[])
-    return Array.isArray(parsed) ? parsed.slice(-MAX_STORED) : []
-  } catch {
-    return [] // a convenience only: the conversation simply starts empty
-  }
-}
 
 function commandText(
   prompt: string,
@@ -71,6 +52,20 @@ function commandText(
   return `${prompt} Recorded scope: ${scope}. Use only recorded data; state what is unavailable.`
 }
 
+function storageKey(projectId: string | null): string {
+  return `rl-studio.assistant.${projectId ?? 'none'}`
+}
+
+function load(projectId: string | null): Message[] {
+  try {
+    const raw = window.sessionStorage.getItem(storageKey(projectId))
+    const parsed = raw === null ? [] : (JSON.parse(raw) as Message[])
+    return Array.isArray(parsed) ? parsed.slice(-MAX_STORED) : []
+  } catch {
+    return []
+  }
+}
+
 function save(projectId: string | null, messages: Message[]): void {
   try {
     window.sessionStorage.setItem(
@@ -84,18 +79,11 @@ function save(projectId: string | null, messages: Message[]): void {
 
 interface AssistantPanelProps {
   projectId: string | null
-  /** The run the page is about, when one is selected. Context only: the assistant answers without it. */
   runId: string | null
-  /** A real, selected incident. Absent means the general assistant, which never requires one. */
   incidentId: string | null
   service?: AssistantService
 }
 
-/**
- * The conversational assistant. It answers with or without an incident: the general assistant explains RL concepts and
- * answers about the selected project and run from persisted records, and says what is not recorded instead of guessing.
- * With an incident chosen, the user can switch to the incident investigator, which answers from that incident's evidence.
- */
 export function AssistantPanel({ projectId, runId, incidentId, service }: AssistantPanelProps) {
   const api = useMemo(() => service ?? createAssistantService(), [service])
   const [messages, setMessages] = useState<Message[]>(() => load(projectId))
@@ -103,18 +91,19 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<ServiceError | null>(null)
   const [investigator, setInvestigator] = useState(false)
+  const [listening, setListening] = useState(false)
   const counter = useRef(messages.reduce((max, m) => Math.max(max, m.id), 0))
   const logRef = useRef<HTMLDivElement>(null)
   const controllerRef = useRef<AbortController | null>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  // A different project has its own conversation; nothing from the previous project stays on screen.
   useEffect(() => {
     setMessages(load(projectId))
     setError(null)
     setInvestigator(false)
+    setListening(false)
   }, [projectId])
 
-  // Leaving the incident leaves investigator mode.
   useEffect(() => {
     if (incidentId === null) setInvestigator(false)
   }, [incidentId])
@@ -125,6 +114,15 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
   }, [messages, pending])
 
   useEffect(() => () => controllerRef.current?.abort(), [])
+
+  useEffect(() => {
+    if (!listening) return
+    const onEsc = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setListening(false)
+    }
+    window.addEventListener('keydown', onEsc)
+    return () => window.removeEventListener('keydown', onEsc)
+  }, [listening])
 
   const asking = investigator && incidentId !== null ? incidentId : null
 
@@ -173,65 +171,92 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
       event.preventDefault()
       void send(draft)
     }
+    if (event.key === 'Escape' && listening) {
+      event.preventDefault()
+      setListening(false)
+    }
   }
 
+  const onVoiceTranscript = useCallback((text: string) => {
+    const transcript = text.trim()
+    if (transcript === '') return
+    setDraft((current) => (current.trim() === '' ? transcript : `${current.trim()} ${transcript}`))
+    setListening(false)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }, [])
+
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+  const voicePhrase = asking
+    ? 'Summarize this incident evidence and recommend the safest next recovery step.'
+    : runId
+      ? `Explain why run ${runId} mean reward is low and what I should try next.`
+      : 'Explain why my selected run mean reward is low and what I should try next.'
 
   return (
     <div className="as">
-      <div className="sh-row" style={{ justifyContent: 'space-between' }}>
+      <div className="as-topbar">
         <div className="sh-chips" aria-label="Assistant scope">
-          <StatusBadge
-            label={asking ? `Incident investigator · ${asking.slice(0, 8)}…` : 'General assistant'}
-            tone={asking ? 'strong' : 'neutral'}
-            glyph="none"
-          />
+          <button
+            type="button"
+            className={`as-scope${!investigator ? ' as-scope--active' : ''}`}
+            aria-pressed={!investigator}
+            onClick={() => setInvestigator(false)}
+          >
+            General assistant
+          </button>
+          <button
+            type="button"
+            className={`as-scope${investigator ? ' as-scope--active' : ''}`}
+            aria-pressed={investigator}
+            disabled={incidentId === null}
+            onClick={() => setInvestigator((v) => !v)}
+            title={incidentId === null ? 'Select an incident to investigate' : undefined}
+          >
+            Incident investigator
+          </button>
           <StatusBadge
             label={runId ? `Run ${runId}` : projectId ? 'No run selected' : 'No project open'}
             tone="quiet"
             glyph="none"
           />
         </div>
-        <div className="sh-row">
-          {incidentId !== null ? (
-            <button
-              type="button"
-              className="sh-btn"
-              aria-pressed={investigator}
-              onClick={() => setInvestigator((v) => !v)}
-            >
-              {investigator ? 'Switch to general assistant' : 'Ask about the selected incident'}
-            </button>
-          ) : null}
-          {messages.length > 0 ? (
-            <button
-              type="button"
-              className="sh-btn"
-              onClick={() => {
-                setMessages([])
-                save(projectId, [])
-                setError(null)
-              }}
-            >
-              Clear conversation
-            </button>
-          ) : null}
-        </div>
+        {messages.length > 0 ? (
+          <button
+            type="button"
+            className="sh-btn"
+            onClick={() => {
+              setMessages([])
+              save(projectId, [])
+              setError(null)
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
       </div>
 
       <div className="as-log" ref={logRef} role="log" aria-live="polite" aria-label="Conversation">
         {messages.length === 0 ? (
-          <div className="sh-stack">
-            <p className="sh-text">
-              Ask anything about reinforcement learning, PPO, hyperparameters, metrics,
-              verification, evaluation, diagnosis or recovery. No incident is needed.
-              {runId
-                ? ' Questions about your run use its recorded data.'
-                : ' Select a run to ask about your own results.'}
-            </p>
-            <div className="sh-chips">
+          <div className="as-empty">
+            <div className="as-empty__hero">
+              <div className="as-empty__mark" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </div>
+              <p className="as-empty__title">RL Studio Assistant</p>
+              <p className="as-empty__sub">
+                Project-scoped help for training, metrics, verification, diagnosis, and recovery.
+              </p>
+            </div>
+            <div className="as-suggestions">
               {SUGGESTIONS.map((s) => (
-                <button key={s} type="button" className="sh-btn" onClick={() => void send(s)}>
+                <button
+                  key={s}
+                  type="button"
+                  className="as-suggestion"
+                  onClick={() => void send(s)}
+                >
                   {s}
                 </button>
               ))}
@@ -241,7 +266,24 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
           messages.map((m) => (
             <div key={m.id} className={`as-msg${m.role === 'user' ? ' as-msg--user' : ''}`}>
               <span className="as-msg__who">{m.role === 'user' ? 'You' : 'Assistant'}</span>
-              <p className="as-msg__body">{m.content}</p>
+              {m.role === 'user' ? (
+                <p className="as-msg__body as-msg__body--user">{m.content}</p>
+              ) : (
+                <div className="as-msg__body as-msg__body--assistant as-markdown">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      table: ({ children, ...props }) => (
+                        <div className="as-md-table-wrap">
+                          <table {...props}>{children}</table>
+                        </div>
+                      ),
+                    }}
+                  >
+                    {m.content}
+                  </ReactMarkdown>
+                </div>
+              )}
               {m.role === 'assistant' && m.context ? (
                 <details className="sh-muted">
                   <summary>What this answer could draw on</summary>
@@ -278,7 +320,6 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
                 type="button"
                 className="sh-btn"
                 onClick={() => {
-                  // drop the unanswered turn, then ask again
                   setMessages((current) => {
                     const trimmed = current.filter((m) => m.id !== lastUser.id)
                     save(projectId, trimmed)
@@ -294,63 +335,147 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
         </div>
       ) : null}
 
-      <div className="sh-chips as-commands">
-        <span className="sh-muted">Quick commands</span>
-        {COMMANDS.map((item) => (
-          <button
-            key={item.command}
-            type="button"
-            className="sh-btn"
-            title={item.prompt}
-            onClick={() => setDraft(commandText(item.prompt, projectId, runId, asking))}
-          >
-            {item.command}
-          </button>
-        ))}
-      </div>
-
-      {draft.trimStart().startsWith('/') ? (
-        <div className="as-commands" aria-label="Matching commands">
-          {COMMANDS.filter((item) => item.command.startsWith(draft.trim().split(/\s/)[0])).map(
-            (item) => (
-              <button
-                key={item.command}
-                type="button"
-                className="sh-btn"
-                onClick={() => setDraft(commandText(item.prompt, projectId, runId, asking))}
-              >
-                Use {item.command}
-              </button>
-            ),
+      <BorderBeam size="md" colorVariant="mono" theme="dark" staticColors={false}>
+        <div className={`as-composer${listening ? ' as-composer--listening' : ''}`}>
+          {!listening ? (
+            <>
+              <label className="as-composer__field">
+                <span className="sr-only">
+                  {asking ? 'Ask about this incident' : 'Ask the assistant'}
+                </span>
+                <textarea
+                  ref={inputRef}
+                  className="as-composer__input"
+                  value={draft}
+                  rows={3}
+                  maxLength={4000}
+                  placeholder={asking ? 'Ask about this incident…' : 'Ask the assistant…'}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={onKeyDown}
+                />
+              </label>
+              <div className="as-composer__bar">
+                <div className="as-composer__hint-row">
+                  <span className="as-composer__hint">Enter to send · Shift+Enter for line</span>
+                  <div className="as-commands-inline" aria-label="Quick commands">
+                    {COMMANDS.map((item) => (
+                      <button
+                        key={item.command}
+                        type="button"
+                        className="as-command"
+                        title={item.prompt}
+                        onClick={() => setDraft(commandText(item.prompt, projectId, runId, asking))}
+                      >
+                        {item.command}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="as-composer__actions">
+                  <button
+                    type="button"
+                    className="as-icon-btn"
+                    aria-label="Dictate prompt"
+                    aria-pressed={listening}
+                    onClick={() => setListening(true)}
+                  >
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="2.5" width="6" height="12" rx="3" />
+                      <path d="M5 11a7 7 0 0 0 14 0" />
+                      <path d="M12 18v3.5" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="as-send-btn"
+                    disabled={pending || draft.trim() === ''}
+                    onClick={() => void send(draft)}
+                    aria-label="Send message"
+                  >
+                    {pending ? (
+                      <span className="as-send-btn__dots" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                    ) : (
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M8 12.6667V3.33333M12.6667 8L8 3.33333L3.33333 8"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="as-composer__listen">
+              <div className="as-composer__listen-head">
+                <span className="as-listening-label">
+                  <span className="as-listening-dot" aria-hidden="true" />
+                  Listening…
+                </span>
+                <span className="as-composer__hint">Esc to cancel</span>
+              </div>
+              <GlyphMoundVoiceInput
+                variant="glyph"
+                embedded
+                showButton={false}
+                autoPlay={false}
+                active={listening}
+                height={120}
+                phrase={voicePhrase}
+                placeholder="Listening for your prompt…"
+                listeningLabel="Listening…"
+                onTranscript={onVoiceTranscript}
+                onActiveChange={(next) => {
+                  if (!next) setListening(false)
+                }}
+              />
+              <div className="as-composer__bar">
+                <span className="as-composer__hint">
+                  Transcript will land in the composer for review.
+                </span>
+                <div className="as-composer__actions">
+                  <button
+                    type="button"
+                    className="as-stop-btn"
+                    aria-label="Stop dictation"
+                    onClick={() => setListening(false)}
+                  >
+                    <span className="as-stop-btn__icon" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
         </div>
-      ) : null}
+      </BorderBeam>
 
-      <div className="as-compose">
-        <label className="sh-field" style={{ flex: 1 }}>
-          <span>{asking ? 'Ask about this incident' : 'Ask the assistant'}</span>
-          <textarea
-            className="sh-textarea"
-            value={draft}
-            rows={2}
-            maxLength={4000}
-            placeholder="Type a question. Enter sends, Shift+Enter adds a line."
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKeyDown}
-          />
-        </label>
-        <button
-          type="button"
-          className="sh-btn sh-btn--primary"
-          disabled={pending || draft.trim() === ''}
-          onClick={() => void send(draft)}
-        >
-          {pending ? 'Sending…' : 'Send'}
-        </button>
-      </div>
-      <p className="sh-muted">
-        Answers are advisory. Verification verdicts come from the deterministic engine, and nothing
-        the assistant says is executed.
+      <p className="as-disclaimer">
+        Advisory only · Project-scoped assistant · Verification verdicts come from the deterministic
+        engine.
       </p>
     </div>
   )
