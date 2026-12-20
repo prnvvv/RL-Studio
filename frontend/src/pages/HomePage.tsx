@@ -8,7 +8,6 @@ import { LandingHero } from '../features/landing/LandingHero'
 import { TechStrip } from '../features/landing/TechStrip'
 import { TelemetrySection } from '../features/landing/TelemetrySection'
 import { IncidentSpotlight } from '../features/landing/IncidentSpotlight'
-import { WorkflowSteps } from '../features/landing/WorkflowSteps'
 import { FooterCTA } from '../features/landing/FooterCTA'
 import { useReveal } from '../features/landing/useReveal'
 import { useTranslation } from 'react-i18next'
@@ -92,7 +91,6 @@ export function HomePage() {
       <IncidentSpotlight />
       <TelemetrySection />
       <TechStrip />
-      <WorkflowSteps />
 
       <section id="overview" className="ls-overview" aria-labelledby="ls-overview-title">
         <h2 id="ls-overview-title" className="ls-overview__title">
