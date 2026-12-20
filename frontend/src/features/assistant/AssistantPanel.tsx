@@ -22,6 +22,25 @@ const SUGGESTIONS = [
   'What should I try next to improve a low mean reward?',
 ]
 
+const COMMANDS = [
+  {
+    command: '/show-rewards',
+    prompt: 'Show the recorded reward trend and explain what changed.',
+  },
+  {
+    command: '/list-faults',
+    prompt: 'List recorded faults or anomalies for this run.',
+  },
+  {
+    command: '/explain-incident',
+    prompt: 'Explain this incident from its recorded evidence.',
+  },
+  {
+    command: '/summarize-run',
+    prompt: 'Summarize why this run succeeded or failed using recorded metrics and events.',
+  },
+] as const
+
 const MAX_STORED = 40
 
 function storageKey(projectId: string | null): string {
@@ -36,6 +55,20 @@ function load(projectId: string | null): Message[] {
   } catch {
     return [] // a convenience only: the conversation simply starts empty
   }
+}
+
+function commandText(
+  prompt: string,
+  projectId: string | null,
+  runId: string | null,
+  incidentId: string | null,
+): string {
+  const scope = [
+    `project ${projectId ?? 'none'}`,
+    `run ${runId ?? 'none'}`,
+    `incident ${incidentId ?? 'none'}`,
+  ].join('; ')
+  return `${prompt} Recorded scope: ${scope}. Use only recorded data; state what is unavailable.`
 }
 
 function save(projectId: string | null, messages: Message[]): void {
@@ -258,6 +291,40 @@ export function AssistantPanel({ projectId, runId, incidentId, service }: Assist
               </button>
             </>
           ) : null}
+        </div>
+      ) : null}
+
+      <div className="sh-chips as-commands">
+        <span className="sh-muted">Quick commands</span>
+        {COMMANDS.map((item) => (
+          <button
+            key={item.command}
+            type="button"
+            className="sh-btn"
+            title={item.prompt}
+            onClick={() =>
+              setDraft(commandText(item.prompt, projectId, runId, asking))
+            }
+          >
+            {item.command}
+          </button>
+        ))}
+      </div>
+
+      {draft.trimStart().startsWith('/') ? (
+        <div className="as-commands" aria-label="Matching commands">
+          {COMMANDS.filter((item) => item.command.startsWith(draft.trim().split(/\s/)[0])).map(
+            (item) => (
+              <button
+                key={item.command}
+                type="button"
+                className="sh-btn"
+                onClick={() => setDraft(commandText(item.prompt, projectId, runId, asking))}
+              >
+                Use {item.command}
+              </button>
+            ),
+          )}
         </div>
       ) : null}
 
