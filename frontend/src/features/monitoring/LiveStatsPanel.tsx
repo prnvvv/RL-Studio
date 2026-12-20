@@ -8,6 +8,8 @@ export interface LiveStatRow {
   value: string | null
   /** Unit or measurement qualifier, e.g. "%" or "steps/s". */
   unit?: string
+  /** Marks this metric as the one correlated with the selected timeline event. */
+  correlated?: boolean
 }
 
 function StatIcon({ kind }: { kind: StatKind }) {
@@ -51,7 +53,11 @@ export function LiveStatsPanel({ rows }: LiveStatsPanelProps) {
   return (
     <dl className="mon-stats">
       {rows.map((row) => (
-        <div key={row.id} className="mon-stat">
+        <div
+          key={row.id}
+          className={`mon-stat${row.correlated === true ? ' mon-stat--correlated' : ''}`}
+          data-correlated={row.correlated === true ? 'true' : undefined}
+        >
           <dt className="mon-stat__label">
             <StatIcon kind={row.kind} />
             {row.label}

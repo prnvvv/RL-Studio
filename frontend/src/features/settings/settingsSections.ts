@@ -11,7 +11,7 @@
  * can see why the documented sections are absent without a dead control.
  */
 
-export type SettingsSectionId = 'appearance'
+export type SettingsSectionId = 'appearance' | 'layout'
 
 export interface SettingsSection {
   id: SettingsSectionId
@@ -25,6 +25,11 @@ export const settingsSections: SettingsSection[] = [
     id: 'appearance',
     label: 'Appearance',
     description: 'Theme for the whole application.',
+  },
+  {
+    id: 'layout',
+    label: 'Layout',
+    description: 'Sidebar and content width saved in this browser.',
   },
 ]
 

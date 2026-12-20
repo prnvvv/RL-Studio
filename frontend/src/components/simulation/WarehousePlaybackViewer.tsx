@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 import type { SimulationReplay } from '../../schemas/simulation'
 import type { SimulationService } from '../../services/simulation'
 import { createSimulationService } from '../../services/simulation'
@@ -8,8 +7,6 @@ import { usePlayback } from '../../hooks/usePlayback'
 import { DEFAULT_DISPLAY_OPTIONS, type WarehouseDisplayOptions } from './displayOptions'
 import { MOCK_DATA_LABEL, type MockData, unwrapMockData } from '../../mocks'
 import { findLayoutIssues, findTrajectoryIssues } from '../../utils/warehouse'
-import { EmptyState } from '../ui/EmptyState'
-import { ErrorState } from '../ui/ErrorState'
 import { LoadingSkeleton } from '../ui/LoadingSkeleton'
 import { StatusBadge } from '../ui/StatusBadge'
 import { WarehouseGridView } from './WarehouseGridView'
@@ -31,15 +28,12 @@ import { PlaybackControls } from './PlaybackControls'
 export function WarehousePlaybackViewer({
   runId,
   service,
-  fallback,
   title,
 }: {
   /** The run whose recorded replay is displayed. */
   runId: string
   /** Service injection for tests; defaults to the real service selection. */
   service?: SimulationService
-  /** Rendered when no replay exists for the run (e.g. the static illustration). */
-  fallback?: ReactNode
   title?: string
 }) {
   const resolvedService = useMemo(() => service ?? createSimulationService(), [service])
@@ -56,14 +50,7 @@ export function WarehousePlaybackViewer({
           {title}
         </h2>
       )}
-      <WarehouseReplay
-        query={query.state}
-        runId={runId}
-        fallback={fallback}
-        options={options}
-        onToggle={setOptions}
-        reload={query.reload}
-      />
+      <WarehouseReplay query={query.state} runId={runId} options={options} onToggle={setOptions} />
     </div>
   )
 }
@@ -71,13 +58,11 @@ export function WarehousePlaybackViewer({
 interface ReplayViewProps {
   query: ReturnType<typeof useServiceQuery<SimulationReplay | MockData<SimulationReplay>>>['state']
   runId: string
-  fallback?: ReactNode
   options: WarehouseDisplayOptions
   onToggle: (next: WarehouseDisplayOptions) => void
-  reload: () => void
 }
 
-function WarehouseReplay({ query, runId, fallback, options, onToggle, reload }: ReplayViewProps) {
+function WarehouseReplay({ query, options, onToggle }: ReplayViewProps) {
   if (query.state === 'loading') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
@@ -93,39 +78,18 @@ function WarehouseReplay({ query, runId, fallback, options, onToggle, reload }: 
   }
 
   if (query.state === 'error') {
-    if (query.error.kind === 'not_found') {
+    // Real-mode playback is optional/planned; degrade quietly without banners.
+    if (query.error.kind === 'not_found' || query.error.kind === 'unavailable') {
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <EmptyState
-            title="No recorded simulation replay for this run"
-            description={`No recorded environment replay is available for run ${runId}. Playback appears here once the backend records episode state; nothing is inferred from training metrics.`}
-          />
-          {fallback}
-        </div>
+        <p className="sh-muted" role="status" style={{ margin: 0, fontSize: 'var(--text-sm)' }}>
+          Simulation playback unavailable.
+        </p>
       )
     }
     return (
-      <ErrorState
-        title="Recorded simulation replay unavailable"
-        description={query.error.message}
-        action={
-          <button
-            type="button"
-            onClick={reload}
-            style={{
-              padding: '4px 12px',
-              border: '1px solid var(--border-primary)',
-              borderRadius: 'var(--radius-sm)',
-              background: 'transparent',
-              color: 'var(--text-primary)',
-              fontSize: 'var(--text-xs)',
-              cursor: 'pointer',
-            }}
-          >
-            Retry loading
-          </button>
-        }
-      />
+      <p className="sh-muted" role="status" style={{ margin: 0, fontSize: 'var(--text-sm)' }}>
+        Simulation playback unavailable.
+      </p>
     )
   }
 

@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/ui/EmptyState'
 import { UnavailableState } from '../components/ui/UnavailableState'
 import { LineChart } from '../components/charts/LineChart'
-import { EventTimeline } from '../features/monitoring/EventTimeline'
+import { AnomalyDetectorPanel } from '../features/monitoring/AnomalyDetectorPanel'
+import { EventTimeline, type TimelineEvent } from '../features/monitoring/EventTimeline'
 import { LiveStatsPanel, type LiveStatRow } from '../features/monitoring/LiveStatsPanel'
 import { LiveConnectionStatus } from '../features/monitoring/LiveConnectionStatus'
 import { MonitoringLayout } from '../features/monitoring/MonitoringLayout'
@@ -86,6 +87,28 @@ function CatalogLifecycleSection({ run }: { run: NonNullable<SelectedRun['run']>
   )
 }
 
+interface Correlation {
+  id: string
+  title: string
+  timestep: number | null
+  reward: number | null
+}
+
+function correlateEvent(event: TimelineEvent): Correlation {
+  const raw = event.raw
+  const record: Record<string, unknown> =
+    raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {}
+  const timestep =
+    typeof record.timestep === 'number' && Number.isFinite(record.timestep) ? record.timestep : null
+  const reward =
+    typeof record.actual_reward === 'number' && Number.isFinite(record.actual_reward)
+      ? record.actual_reward
+      : null
+  return { id: event.id, title: event.title, timestep, reward }
+}
+
 interface OverviewProps {
   selected: SelectedRun
   runId: string | null
@@ -93,6 +116,7 @@ interface OverviewProps {
 }
 
 function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
+  const [correlated, setCorrelated] = useState<Correlation | null>(null)
   const live = useLiveEventsContext()
   const history = useRunMetrics(selected.projectId, runId, selected.run?.active ?? false)
   const historyReady =
@@ -109,6 +133,18 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
           .filter((part): part is string => part !== null)
           .join(' ')
   const eventsPath = monitoringPath('events', runId, incidentId)
+  const correlatedRows =
+    correlated === null
+      ? stats
+      : stats.map((row) =>
+          ['episode', 'steps', 'reward'].includes(row.kind) ? { ...row, correlated: true } : row,
+        )
+  const markers =
+    correlated !== null && correlated.timestep !== null
+      ? [{ x: correlated.timestep, label: `step ${correlated.timestep}` }]
+      : []
+
+  useEffect(() => setCorrelated(null), [runId])
 
   return (
     <>
@@ -137,7 +173,7 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
             </p>
           </div>
         </div>
-        <LiveStatsPanel rows={stats} />
+        <LiveStatsPanel rows={correlatedRows} />
       </section>
 
       <MonitoringPanel
@@ -148,9 +184,15 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
         <LineChart
           title="Reward versus training steps by run"
           series={series}
+          markers={markers}
           xLabel="Training steps"
           yLabel="Episode reward"
         />
+        {correlated === null ? null : (
+          <p className="mon-correlation" role="status">
+            {`Correlated event ${correlated.title}: ${correlated.timestep === null ? 'no recorded step' : `step ${correlated.timestep}`}${correlated.reward === null ? '' : ` · reward ${correlated.reward}`}.`}
+          </p>
+        )}
         <div style={{ marginTop: 'var(--space-3)' }}>
           {series.length > 0 ? (
             <p className="mon-hint">{`Episode rewards recorded for ${runId}. Baseline, faulty and recovered series need recorded evaluation records.`}</p>
@@ -192,9 +234,19 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
               description="The backend replays its most recent events when the live connection opens. Nothing has been recorded for this run yet."
             />
           ) : (
-            <EventTimeline events={events} compact />
+            <EventTimeline
+              events={events}
+              compact
+              selectedId={correlated?.id ?? null}
+              onSelect={(event) => setCorrelated(correlateEvent(event))}
+            />
           )}
         </MonitoringPanel>
+
+        <AnomalyDetectorPanel
+          runId={runId ?? 'run'}
+          metrics={historyReady ? history.metrics : null}
+        />
 
         {runId === null ? null : selected.run !== null ? (
           <CatalogLifecycleSection run={selected.run} />

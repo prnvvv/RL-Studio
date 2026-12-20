@@ -103,37 +103,33 @@ describe('WarehousePlaybackViewer', () => {
     expect(screen.getByTestId('fault-marker')).toBeInTheDocument()
   })
 
-  it('renders the fallback with an honest empty state when no replay exists', async () => {
+  it('renders a compact unavailable state when no replay exists', async () => {
     const { service } = stubService({
       state: 'error',
       error: { kind: 'not_found', message: 'No simulation recording found for this run.' },
     })
-    render(
-      <WarehousePlaybackViewer
-        runId="run_other"
-        service={service}
-        fallback={<div data-testid="illustration-fallback" />}
-      />,
-    )
+    render(<WarehousePlaybackViewer runId="run_other" service={service} />)
 
     await waitFor(() =>
-      expect(screen.getByText(/No recorded simulation replay for this run/)).toBeInTheDocument(),
+      expect(screen.getByText('Simulation playback unavailable.')).toBeInTheDocument(),
     )
-    expect(screen.getByTestId('illustration-fallback')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByTestId('warehouse-grid')).not.toBeInTheDocument()
   })
 
-  it('offers a safe retry on transport errors and reloads on click', async () => {
+  it('renders a compact unavailable state on transport errors (no noisy banner)', async () => {
     const { service, calls } = stubService({
       state: 'error',
       error: { kind: 'unavailable', message: 'Simulation service is temporarily unavailable.' },
     })
     render(<WarehousePlaybackViewer runId="run_demo_warehouse_ppo" service={service} />)
 
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
-    // Replay fetching is a read-only GET, so a retry control is safe.
-    fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }))
-    expect(calls.length).toBe(2)
+    await waitFor(() =>
+      expect(screen.getByText('Simulation playback unavailable.')).toBeInTheDocument(),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry loading' })).not.toBeInTheDocument()
+    expect(calls.length).toBe(1)
   })
 
   it('refuses to draw a layout that fails the recorded-grid guards', async () => {

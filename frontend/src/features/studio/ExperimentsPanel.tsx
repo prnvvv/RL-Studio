@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { LineChart } from '../../components/charts/LineChart'
+import { downloadRunExport, fetchRunExport, type RunExportFormat } from '../../services/runExport'
 import { runExportUrl, type StudioService } from '../../services/studio'
 import { downsample, formatInt, formatNumber, formatPercent } from './format'
 import type { StudioState } from './studioStore'
@@ -21,6 +22,8 @@ export function ExperimentsPanel({ service, state }: Props) {
   const [history, setHistory] = useState<History>({ state: 'loading' })
   const [selected, setSelected] = useState<SessionSnapshot | null>(null)
   const [detailError, setDetailError] = useState<string | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<string | null>(null)
   const finished =
     state.status === 'completed' || state.status === 'stopped' || state.status === 'failed'
 
@@ -49,6 +52,18 @@ export function ExperimentsPanel({ service, state }: Props) {
     const result = await service.getHistoryRecord(runId)
     if (result.state === 'ok') setSelected(result.data)
     else setDetailError(result.error.message)
+  }
+
+  async function exportRun(runId: string, format: RunExportFormat) {
+    setExportError(null)
+    setExporting(`${runId}:${format}`)
+    try {
+      downloadRunExport(await fetchRunExport(runId, format))
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'The export could not be created.')
+    } finally {
+      setExporting(null)
+    }
   }
 
   return (
@@ -169,7 +184,25 @@ export function ExperimentsPanel({ service, state }: Props) {
                     title="Download every step (observation, action, reward, next observation) as JSON Lines"
                   >
                     Export steps
-                  </a>
+                  </a>{' '}
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    disabled={exporting !== null}
+                    onClick={() => void exportRun(item.run_id, 'json')}
+                    title="Download the recorded run as a single JSON document"
+                  >
+                    {exporting === `${item.run_id}:json` ? 'Exporting…' : 'Export JSON'}
+                  </button>{' '}
+                  <button
+                    type="button"
+                    className="btn btn--ghost"
+                    disabled={exporting !== null}
+                    onClick={() => void exportRun(item.run_id, 'csv')}
+                    title="Download the recorded run as a flat CSV table"
+                  >
+                    {exporting === `${item.run_id}:csv` ? 'Exporting…' : 'Export CSV'}
+                  </button>
                 </td>
               </tr>
             ))}
@@ -179,6 +212,11 @@ export function ExperimentsPanel({ service, state }: Props) {
       {detailError && (
         <p className="note note--error" role="alert">
           Could not load that record. {detailError}
+        </p>
+      )}
+      {exportError && (
+        <p className="note note--error" role="alert">
+          {exportError}
         </p>
       )}
       {selected && (

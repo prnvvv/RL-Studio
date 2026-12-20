@@ -1,4 +1,9 @@
-"""Runs/projects/experiments API."""
+"""Legacy run-control stubs.
+
+DEPRECATED: kept only for existing frontend polling clients (`/api/v1/runs/*`).
+Studio/training-history endpoints are the real run lifecycle source.
+Do not add new callers; remove after legacy clients migrate.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +13,7 @@ from fastapi import APIRouter
 
 from backend.workers.training_worker import worker
 
-router = APIRouter(prefix="/api/v1", tags=["runs"])
+router = APIRouter(prefix="/api/v1", tags=["runs-legacy"], deprecated=True)
 
 
 @router.post("/runs/start")

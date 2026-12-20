@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 
@@ -12,40 +12,10 @@ from backend.recovery.models import (
     RecoveryAssessmentRequest,
     RecoveryCreateRequest,
 )
-from backend.verification.agent.agent_state import VerificationState
 
 from ..dependencies import Services, get_correlation_id, get_services
 
 router = APIRouter(tags=["recovery"])
-
-
-@router.get("/recovery/status/{incident_id}")
-async def get_recovery_status(
-    incident_id: str,
-    state: Annotated[VerificationState, Depends()],
-) -> dict[str, Any]:
-    """Get recovery status - does not fabricate recovery success."""
-    return {
-        "incident_id": incident_id,
-        "recovery_status": "not_started",
-        "recovery_verified": False,
-        "note": "Recovery verification requires evaluation; no automatic success claims",
-    }
-
-
-@router.post("/recovery/plan")
-async def create_recovery_plan(
-    incident_id: str,
-    state: Annotated[VerificationState, Depends()],
-) -> dict[str, Any]:
-    """Create recovery plan without auto-executing."""
-    return {
-        "incident_id": incident_id,
-        "plan_created": True,
-        "execution_required": True,
-        "auto_execution": False,
-        "note": "Plan created but not executed; evaluation required for verification",
-    }
 
 
 # Person 4 API endpoints
