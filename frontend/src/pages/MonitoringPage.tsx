@@ -10,6 +10,10 @@ import { LiveConnectionStatus } from '../features/monitoring/LiveConnectionStatu
 import { MonitoringLayout } from '../features/monitoring/MonitoringLayout'
 import { MonitoringPanel } from '../features/monitoring/MonitoringPanel'
 import { NoRunSelected } from '../features/monitoring/NoRunSelected'
+import {
+  ObservabilityOverviewPanel,
+  RunObservabilityPanels,
+} from '../features/monitoring/ObservabilityOverviewPanel'
 import { RunLifecycleStatus } from '../features/monitoring/RunLifecycleStatus'
 import { liveEventsToTimeline } from '../features/monitoring/eventPresentation'
 import { monitoringPath } from '../features/monitoring/monitoringRoute'
@@ -162,6 +166,8 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
         </div>
       ) : null}
 
+      <ObservabilityOverviewPanel />
+
       <section className="mon-kpis" aria-label="Live Stats">
         <div className="mon-kpis__head">
           <div>
@@ -254,6 +260,12 @@ function OverviewContent({ selected, runId, incidentId }: OverviewProps) {
           <RunLifecycleSection runId={runId} />
         )}
       </div>
+
+      {runId === null ? null : (
+        <div className="obs-overview-panels" aria-label="Observability summary">
+          <RunObservabilityPanels runId={runId} />
+        </div>
+      )}
     </>
   )
 }
