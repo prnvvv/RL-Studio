@@ -10,6 +10,14 @@ export function MonitoringTabs({ runId, incidentId }: MonitoringTabsProps) {
   const tabs = [
     { id: 'overview', label: 'Overview', to: monitoringPath('overview', runId, incidentId) },
     { id: 'events', label: 'Events', to: monitoringPath('events', runId, incidentId) },
+    { id: 'logs', label: 'Logs', to: monitoringPath('logs', runId, incidentId) },
+    { id: 'alerts', label: 'Alerts', to: monitoringPath('alerts', runId, incidentId) },
+    {
+      id: 'diagnostics',
+      label: 'Diagnostics',
+      to: monitoringPath('diagnostics', runId, incidentId),
+    },
+    { id: 'history', label: 'History', to: monitoringPath('history', runId, incidentId) },
     {
       id: 'verification',
       label: 'Verification',
