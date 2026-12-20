@@ -229,7 +229,16 @@ export function createApiClient(config: ApiClientConfig = {}) {
     return request<T>(path, { ...options, method: options.method ?? 'POST' })
   }
 
-  return { request, get, post }
+  function patch<T>(path: string, options: RequestOptions = {}): Promise<ServiceResult<T>> {
+    return request<T>(path, { ...options, method: options.method ?? 'PATCH' })
+  }
+
+  /** Named `del` because `delete` is a reserved word; it issues an HTTP DELETE. */
+  function del<T>(path: string, options: RequestOptions = {}): Promise<ServiceResult<T>> {
+    return request<T>(path, { ...options, method: options.method ?? 'DELETE' })
+  }
+
+  return { request, get, post, patch, del }
 }
 
 /** Default client used by domain services. */
