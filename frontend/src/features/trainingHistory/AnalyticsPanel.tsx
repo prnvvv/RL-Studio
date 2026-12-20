@@ -3,10 +3,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { LineChart, type ChartSeries } from '../../components/charts/LineChart'
 import { MonitoringPanel } from '../monitoring/MonitoringPanel'
 import { analyzeCorrelations, movingAverage, type CorrelationRow } from './correlation'
-import {
-  createTrainingHistoryService,
-  type RunMetrics,
-} from '../../services/trainingHistory'
+import { createTrainingHistoryService, type RunMetrics } from '../../services/trainingHistory'
 
 interface AnalyticsPanelProps {
   projectId: string | null
@@ -23,10 +20,9 @@ function Scatter({ row }: { row: CorrelationRow }) {
   const width = 320
   const height = 160
   const padding = 28
-  const points = row.points.filter(
-    (point) => Number.isFinite(point.x) && Number.isFinite(point.y),
-  )
-  if (points.length === 0) return <EmptyState title="No scatter data" description="No recorded values." />
+  const points = row.points.filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y))
+  if (points.length === 0)
+    return <EmptyState title="No scatter data" description="No recorded values." />
   const xs = points.map((point) => point.x)
   const ys = points.map((point) => point.y)
   const minX = Math.min(...xs)
@@ -67,13 +63,18 @@ export function AnalyticsPanel({ projectId, runId, metrics }: AnalyticsPanelProp
     const controller = new AbortController()
     const service = createTrainingHistoryService()
     void (async () => {
-      const runs = await service.listRuns(projectId, { limit: 8, sort: 'recent' }, controller.signal)
+      const runs = await service.listRuns(
+        projectId,
+        { limit: 8, sort: 'recent' },
+        controller.signal,
+      )
       if (runs.state !== 'ok') return
       const values: TrendPoint[] = []
       for (const run of runs.data.items) {
         const detail = await service.getMetrics(projectId, run.run_id, 200, controller.signal)
         if (detail.state !== 'ok') continue
-        const value = detail.data.final_metrics.mean_reward ?? detail.data.final_metrics.current_reward_avg
+        const value =
+          detail.data.final_metrics.mean_reward ?? detail.data.final_metrics.current_reward_avg
         if (typeof value === 'number' && Number.isFinite(value)) {
           values.push({ runId: run.run_id, value })
         }
@@ -90,7 +91,10 @@ export function AnalyticsPanel({ projectId, runId, metrics }: AnalyticsPanelProp
           {
             id: 'trend',
             label: 'Moving mean reward (window 3)',
-            points: movingAverage(trend.map((point) => point.value), 3).map((value, index) => ({
+            points: movingAverage(
+              trend.map((point) => point.value),
+              3,
+            ).map((value, index) => ({
               x: index + 1,
               y: value,
             })),
