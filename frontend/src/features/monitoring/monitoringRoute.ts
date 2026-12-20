@@ -8,16 +8,29 @@ export function monitoringSearch(runId: string | null, incidentId?: string | nul
   return query === '' ? '' : `?${query}`
 }
 
+export type MonitoringTab =
+  | 'overview'
+  | 'events'
+  | 'logs'
+  | 'alerts'
+  | 'diagnostics'
+  | 'history'
+  | 'verification'
+
+const TAB_PATHS: Record<MonitoringTab, string> = {
+  overview: '/monitoring',
+  events: '/monitoring/events',
+  logs: '/monitoring/logs',
+  alerts: '/monitoring/alerts',
+  diagnostics: '/monitoring/diagnostics',
+  history: '/monitoring/history',
+  verification: '/monitoring/verification',
+}
+
 export function monitoringPath(
-  tab: 'overview' | 'events' | 'verification',
+  tab: MonitoringTab,
   runId: string | null,
   incidentId?: string | null,
 ): string {
-  const base =
-    tab === 'overview'
-      ? '/monitoring'
-      : tab === 'events'
-        ? '/monitoring/events'
-        : '/monitoring/verification'
-  return `${base}${monitoringSearch(runId, incidentId)}`
+  return `${TAB_PATHS[tab]}${monitoringSearch(runId, incidentId)}`
 }
