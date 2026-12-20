@@ -646,6 +646,115 @@ MIGRATION_7_STATEMENTS: tuple[str, ...] = (
 )
 
 
+MIGRATION_8_STATEMENTS: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS observability_logs (
+        log_id TEXT PRIMARY KEY,
+        project_id TEXT,
+        run_id TEXT,
+        experiment_id TEXT,
+        timestamp TEXT NOT NULL,
+        severity TEXT NOT NULL CHECK (severity IN ('DEBUG','INFO','WARNING','ERROR','CRITICAL')),
+        component TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        message TEXT NOT NULL,
+        details_json TEXT NOT NULL DEFAULT '{}',
+        stack_trace TEXT,
+        correlation_id TEXT,
+        created_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_run_time ON observability_logs(run_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_project_time ON observability_logs(project_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_severity ON observability_logs(severity, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_component ON observability_logs(component, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_event_type ON observability_logs(event_type, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_experiment ON observability_logs(experiment_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_obs_logs_correlation ON observability_logs(correlation_id)",
+    """
+    CREATE TABLE IF NOT EXISTS resource_samples (
+        sample_id TEXT PRIMARY KEY,
+        project_id TEXT,
+        run_id TEXT NOT NULL,
+        timestamp TEXT NOT NULL,
+        cpu_percent REAL NOT NULL,
+        memory_percent REAL NOT NULL,
+        memory_used_bytes INTEGER NOT NULL,
+        memory_total_bytes INTEGER NOT NULL,
+        gpu_available INTEGER NOT NULL DEFAULT 0,
+        gpu_count INTEGER NOT NULL DEFAULT 0,
+        gpu_utilization_percent REAL,
+        gpu_memory_percent REAL,
+        source TEXT NOT NULL,
+        metadata_json TEXT NOT NULL DEFAULT '{}'
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_resource_samples_run_time ON resource_samples(run_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_resource_samples_project_time ON resource_samples(project_id, timestamp)",
+    """
+    CREATE TABLE IF NOT EXISTS alert_rules (
+        rule_id TEXT PRIMARY KEY,
+        project_id TEXT,
+        name TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        comparator TEXT NOT NULL CHECK (comparator IN ('below','above','drop_fraction','flat_range')),
+        threshold REAL NOT NULL,
+        severity TEXT NOT NULL CHECK (severity IN ('INFO','WARNING','ERROR','CRITICAL')),
+        window INTEGER NOT NULL DEFAULT 5,
+        cooldown_seconds INTEGER NOT NULL DEFAULT 300,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        description TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_alert_rules_project ON alert_rules(project_id, metric)",
+    """
+    CREATE TABLE IF NOT EXISTS alerts (
+        alert_id TEXT PRIMARY KEY,
+        project_id TEXT,
+        run_id TEXT NOT NULL,
+        experiment_id TEXT,
+        rule_id TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        value REAL NOT NULL,
+        threshold REAL NOT NULL,
+        message TEXT NOT NULL,
+        evidence_json TEXT NOT NULL DEFAULT '{}',
+        timestamp TEXT NOT NULL,
+        correlation_id TEXT,
+        dedupe_key TEXT NOT NULL UNIQUE,
+        occurrences INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_alerts_run_time ON alerts(run_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_alerts_project_time ON alerts(project_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_alerts_severity ON alerts(severity, timestamp)",
+    """
+    CREATE TABLE IF NOT EXISTS diagnostic_reports (
+        report_id TEXT PRIMARY KEY,
+        project_id TEXT,
+        run_id TEXT NOT NULL,
+        experiment_id TEXT,
+        timestamp TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        status TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        evidence_json TEXT NOT NULL DEFAULT '[]',
+        causes_json TEXT NOT NULL DEFAULT '[]',
+        impact TEXT NOT NULL DEFAULT '',
+        correlation_id TEXT,
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_diagnostic_reports_run_time ON diagnostic_reports(run_id, timestamp)",
+    "CREATE INDEX IF NOT EXISTS idx_diagnostic_reports_project_time ON diagnostic_reports(project_id, timestamp)",
+)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=1, name="initial_person4_schema", statements=MIGRATION_1_STATEMENTS),
     Migration(version=2, name="person3_verification_lifecycle", statements=MIGRATION_2_STATEMENTS),
@@ -654,6 +763,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(version=5, name="incident_investigations", statements=MIGRATION_5_STATEMENTS),
     Migration(version=6, name="training_history", statements=MIGRATION_6_STATEMENTS),
     Migration(version=7, name="run_evaluations", statements=MIGRATION_7_STATEMENTS),
+    Migration(version=8, name="observability_logs_alerts_diagnostics", statements=MIGRATION_8_STATEMENTS),
 )
 
 
